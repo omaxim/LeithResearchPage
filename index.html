@@ -3,150 +3,132 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Leith Research — climate and energy analysis, built from the data up</title>
-  <meta name="description" content="Leith Research is an independent research consultancy in Edinburgh. We build open models and datasets for climate, energy and industrial policy: building-efficiency estimation, transition-risk modelling and trade analysis, for governments, banks and research institutes.">
+  <title>Leith Research: climate and energy models for governments, banks and research institutes</title>
+  <meta name="description" content="Leith Research is an independent research consultancy in Edinburgh. We build open models and datasets for climate and energy policy, including building-efficiency estimates, transition-risk models and trade analysis, for governments, banks and research institutes.">
   <link rel="canonical" href="https://www.leithresearch.org/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@700;800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body id="top">
 
 <nav class="nav">
-  <a class="wordmark" href="#top"><span class="wm-leith">leith</span><span class="wm-research">research</span></a>
+  <a class="logo" href="#top"><b>Leith</b> Research</a>
   <ul>
     <li><a href="#work">Work</a></li>
-    <li><a href="#open">Code</a></li>
+    <li><a href="#code">Code</a></li>
     <li><a href="#team">Team</a></li>
     <li><a href="#contact">Contact</a></li>
   </ul>
 </nav>
 
-<header class="hero">
-  <p class="eyebrow">Independent research consultancy · Edinburgh</p>
-  <h1>Climate and energy analysis,<br class="br"> <em>built from the data up.</em></h1>
-  <p class="lede">We do three things. Machine learning that estimates the energy efficiency of every building in a country. Transition-risk models that connect climate scenarios to real power plants and companies. Trade analysis that shows where a country's clean industries can grow. Our methods and code are open source by default, so you can check the work and keep running it without us.</p>
-  <p class="hero-links"><a class="btn" href="#work">See the work</a><a class="btn btn-ghost" href="mailto:maxim.oweyssi@leith.org.uk">Get in touch</a></p>
-</header>
+<div class="top">
+  <canvas id="field" aria-hidden="true"></canvas>
+  <header class="hero">
+    <h1>Climate and energy models for governments, banks and research institutes</h1>
+    <p class="lede">Leith Research is an independent research consultancy in Edinburgh. We build the data and models behind climate and energy policy, and publish the code unless a client's data prevents it.</p>
+  </header>
+</div>
 
-<section class="strip">
-  <p>Worked with</p>
-  <ul class="logos">
-    <li><a href="https://www.mfcr.cz/" title="Ministry of Finance of the Czech Republic"><img src="img/logos/mfcr.png" alt="Ministry of Finance of the Czech Republic"></a></li>
-    <li><a href="https://2et.cz/en/" title="2ET, Czech economic-policy think tank"><img class="inv" src="img/logos/2et.svg" alt="2ET, Czech economic-policy think tank"></a></li>
-    <li><a href="https://theiafinance.org/" title="Theia Finance Labs"><img src="img/logos/Theia.svg" alt="Theia Finance Labs"></a></li>
-    <li><a href="https://tiltsmes.org/" title="tilt"><img src="img/logos/tilt.svg" alt="tilt"></a></li>
-  </ul>
-</section>
+<main>
+<section id="work" class="section">
+  <h2>Work</h2>
 
-<section id="what" class="section">
-  <h2>What we do</h2>
-  <div class="cols">
+  <article class="project">
+    <button class="shot" type="button" data-img="img/work/epc-map.jpg"><img src="img/work/epc-map.jpg" alt="Map of the Czech Republic with each municipality coloured by the estimated energy use of its buildings"></button>
     <div>
-      <h3>Machine learning for building efficiency</h3>
-      <p>Most buildings have never had an energy assessment. We train models on the ones that have, then estimate energy use and efficiency for every building in a country, with honest uncertainty. Governments use the results to target retrofit grants, design energy bills and levies, and cost national policies.</p>
+      <h3>An energy-efficiency estimate for every building in the Czech Republic</h3>
+      <p class="meta">For the Czech Ministry of Finance</p>
+      <p>Fewer than one in ten Czech buildings holds an energy performance certificate. We linked the 262,000 that exist to administrative registers and metered consumption, then trained a model that estimates energy use and an efficiency class for all 3.9 million buildings, with a probability for each class rather than a single guess. The ministry received it as an interactive map down to municipality level. We also checked around 1,700 public buildings' certificates against their metered bills to see how far the paperwork sits from reality.</p>
+      <p><button class="link" type="button" data-img="img/work/epc-map.jpg">Open the municipality map</button></p>
     </div>
+  </article>
+
+  <article class="project">
+    <button class="shot" type="button" data-chart="mcpr"><img src="img/work/chart-mcpr.png" alt="Chart of what each generating technology earns relative to the average electricity price" loading="lazy"></button>
     <div>
-      <h3>Climate scenarios, assets and transition risk</h3>
-      <p>Climate scenarios describe whole economies. A bank or a supervisor needs to know what they mean for one power plant, one factory, one company. We build the data and models that make that link: which assets earn less as the energy system changes, whose revenues are exposed, and by how much under each scenario.</p>
+      <h3>What a power plant earns under a climate scenario</h3>
+      <p class="meta">For <a href="https://theiafinance.org/">Theia Finance Labs</a></p>
+      <p>Climate scenarios give one average electricity price per country, but a solar farm doesn't earn it and a gas plant earns more. We build the data and models that Theia Finance Labs, a non-profit that runs climate stress tests for financial institutions, uses to work out what each power plant would earn under each scenario. The chart compares technologies across 156 electricity market zones.</p>
+      <p><button class="link" type="button" data-chart="mcpr">Open the chart of capture prices</button></p>
     </div>
+  </article>
+
+  <article class="project">
+    <button class="shot" type="button" data-chart="green"><img src="img/work/chart-green.png" alt="Bubble chart of Czech green export opportunities by relatedness and product complexity" loading="lazy"></button>
     <div>
-      <h3>Trade and industrial-policy analysis</h3>
-      <p>Which clean technologies can a country realistically make and export next? We answer that from world-trade data on every traded product, so ministries can back industries that build on what the country already does well, rather than guess.</p>
+      <h3>Where Czech clean-technology exports can grow</h3>
+      <p class="meta">For <a href="https://2et.cz/en/">2ET</a>, a Czech economic-policy think tank</p>
+      <p>An interactive map of the Czech Republic's export potential in 516 green products, built from world-trade data on every traded product and an economic-complexity model of what the country can plausibly make next. 2ET uses it to decide which industries to support.</p>
+      <p><button class="link" type="button" data-chart="green">Open the chart of export opportunities</button> or read the <a href="https://github.com/omaxim/MapaPrilezitosti">source code on GitHub</a>.</p>
     </div>
-  </div>
-</section>
+  </article>
 
-<section id="work" class="section section-alt">
-  <h2>Selected work</h2>
-  <p class="section-intro">Cards marked "View chart" open one figure from the work, aggregated so it can be shared publicly. Cards marked "Code" link to the public repository.</p>
-
-  <div class="cards">
-
-    <article class="card" data-img="img/work/epc-map.jpg" tabindex="0">
-      <p class="stat">3.9M<span>buildings</span></p>
-      <h3>An energy-efficiency estimate for every building in a country</h3>
-      <p>Fewer than one in ten Czech buildings holds an energy performance certificate. We linked the 262,000 that exist to administrative registers and metered consumption, then trained a model that estimates energy use and an efficiency class for all 3.9 million buildings, with a probability for each class rather than a single guess. Delivered to the Czech Ministry of Finance as an interactive map down to municipality level. We also checked around 1,700 public buildings' certificates against their metered bills to see how far the paperwork sits from reality.</p>
-      <p class="tags"><span>machine learning</span><span>record linkage</span><span>Czech Ministry of Finance</span></p>
-      <p class="card-link">View map →</p>
-    </article>
-
-    <article class="card" data-chart="mcpr" tabindex="0">
-      <p class="stat">156<span>electricity market zones</span></p>
-      <h3>What a power plant actually earns under a climate scenario</h3>
-      <p>Climate scenarios give one average electricity price per country, but a solar farm doesn't earn it and a gas plant earns more. We build the data and models that <a href="https://theiafinance.org/">Theia Finance Labs</a>, a non-profit that runs climate stress tests for financial institutions, uses to work out what each plant would actually earn under each scenario, for power plants worldwide.</p>
-      <p class="tags"><span>electricity markets</span><span>climate scenarios</span><span>Theia Finance Labs</span></p>
-      <p class="card-link">View chart →</p>
-    </article>
-
-    <article class="card" data-chart="green" tabindex="0">
-      <p class="stat">516<span>green products assessed</span></p>
-      <h3>Where Czech clean-tech exports can grow</h3>
-      <p>An interactive map of the Czech Republic's export potential in green technologies, built from world-trade data on every traded product and an economic-complexity model of what the country can plausibly make next. Used by 2ET, a Czech economic-policy think tank, to decide which industries to support.</p>
-      <p class="tags"><span>world trade data</span><span>economic complexity</span><span>open source</span><span>2ET</span></p>
-      <p class="card-link">View chart → <a href="https://github.com/omaxim/MapaPrilezitosti">Code →</a></p>
-    </article>
-
-    <article class="card" data-chart="levy" tabindex="0">
-      <p class="stat">331<span>local authorities</span></p>
+  <article class="project">
+    <button class="shot" type="button" data-chart="levy"><img src="img/work/chart-levy.png" alt="Bar chart of how homes in England and Wales are heated, by house type" loading="lazy"></button>
+    <div>
       <h3>Who pays when energy levies move from electricity to gas</h3>
-      <p>Estimating gas and electricity use by house type, heating system and local authority across England and Wales, from census heating data, floor-space statistics and metered consumption. An input to the debate on rebalancing policy costs between electricity and gas bills.</p>
-      <p class="tags"><span>census</span><span>metered consumption</span><span>open source</span><span>UK</span></p>
-      <p class="card-link">View chart → <a href="https://github.com/omaxim/LevyRebalancingGIS">Code →</a></p>
-    </article>
+      <p class="meta">England and Wales, open source</p>
+      <p>Gas and electricity use by house type, heating system and local authority across the 331 local authorities of England and Wales, estimated from census heating data, floor-space statistics and metered consumption. An input to the debate on moving policy costs from electricity bills to gas bills.</p>
+      <p><button class="link" type="button" data-chart="levy">Open the chart of heating fuels</button> or read the <a href="https://github.com/omaxim/LevyRebalancingGIS">source code on GitHub</a>.</p>
+    </div>
+  </article>
 
-    <article class="card">
+  <article class="project project-text">
+    <div></div>
+    <div>
       <h3>Transition exposure of small companies, for the banks that lend to them</h3>
-      <p><a href="https://tiltsmes.org/">tilt</a> helps banks understand the climate transition exposure of the small and medium-sized companies they lend to, by mapping what those companies make to emissions data and transition indicators. We supported the data engineering behind it.</p>
-      <p class="tags"><span>SME transition risk</span><span>data pipelines</span></p>
-      <p class="card-link"><a href="https://tiltsmes.org/">tiltsmes.org →</a></p>
-    </article>
-
-  </div>
+      <p class="meta">For <a href="https://tiltsmes.org/">tilt</a></p>
+      <p>tilt helps banks understand the climate transition exposure of the small and medium-sized companies they lend to, by mapping what those companies make to emissions data and transition indicators. We supported the data engineering behind it.</p>
+    </div>
+  </article>
 </section>
 
-<section id="open" class="section open">
-  <h2>Open by default</h2>
-  <p class="section-intro">We publish our methods, code and data notes unless a client's data prevents it, and we hand over work the client can keep running without us. No licences, no black boxes.</p>
-  <ul class="repos">
-    <li><a href="https://github.com/omaxim/MapaPrilezitosti">MapaPrilezitosti</a> — the Czech green-export opportunity map: trade-data pipeline, complexity model and the app.</li>
-    <li><a href="https://github.com/omaxim/LevyRebalancingGIS">LevyRebalancingGIS</a> — energy use by house type, heating system and local authority for England and Wales.</li>
-    <li><a href="https://github.com/omaxim/LeithResearchPage">LeithResearchPage</a> — this site, including the aggregated data behind every chart.</li>
-  </ul>
-  <p>More on <a href="https://github.com/omaxim">GitHub</a>.</p>
+<section id="code" class="section">
+  <h2>Code</h2>
+  <p class="intro">We publish methods, code and data notes unless a client's data prevents it, and hand over work the client can keep running without us. More on <a href="https://github.com/omaxim">GitHub</a>.</p>
+  <table class="repos">
+    <tr><td><a href="https://github.com/omaxim/MapaPrilezitosti">MapaPrilezitosti</a></td><td>The Czech green-export opportunity map: trade-data pipeline, complexity model and the app.</td></tr>
+    <tr><td><a href="https://github.com/omaxim/LevyRebalancingGIS">LevyRebalancingGIS</a></td><td>Energy use by house type, heating system and local authority for England and Wales.</td></tr>
+    <tr><td><a href="https://github.com/omaxim/LeithResearchPage">LeithResearchPage</a></td><td>This site, including the aggregated data behind every chart.</td></tr>
+  </table>
 </section>
 
-<section id="team" class="section about">
+<section id="team" class="section">
   <h2>Team</h2>
-  <p class="section-intro">Leith Research was set up in Edinburgh in 2024. Leith is Maxim Oweyssi and a small circle of collaborators brought in per project.</p>
+  <p class="intro">Leith Research was set up in Edinburgh in 2024. It is Maxim Oweyssi and a small circle of collaborators brought in per project.</p>
   <div class="people">
     <div class="person">
-      <img class="portrait" src="img/team/1.jpg" alt="Maxim Oweyssi">
-      <h3>Maxim Oweyssi</h3>
-      <p class="role">Founder</p>
-      <p>Physicist by training: at the Max Planck Institute for Astronomy he estimated the masses of galaxy clusters from X-ray images. Since moving into climate and energy policy he has built building-stock models for the Czech Ministry of Finance, energy-bill analysis in the UK, trade-opportunity maps for Czech industrial policy, and asset-level climate-risk data with Theia Finance Labs.</p>
-      <p class="social"><a href="https://www.linkedin.com/in/moweyssi/">LinkedIn</a><a href="https://github.com/omaxim">GitHub</a><a href="https://bsky.app/profile/moweyssi.bsky.social">Bluesky</a></p>
+      <img class="portrait" src="img/team/1.jpg" alt="Maxim Oweyssi" loading="lazy">
+      <div>
+        <h3>Maxim Oweyssi</h3>
+        <p class="meta">Founder</p>
+        <p>Physicist by training: at the Max Planck Institute for Astronomy he estimated the masses of galaxy clusters from X-ray images. Since moving into climate and energy policy he has built building-stock models for the Czech Ministry of Finance, energy-bill analysis in the UK, trade-opportunity maps for Czech industrial policy, and asset-level climate-risk data with Theia Finance Labs.</p>
+        <p class="social"><a href="https://www.linkedin.com/in/moweyssi/">LinkedIn</a> <a href="https://github.com/omaxim">GitHub</a> <a href="https://bsky.app/profile/moweyssi.bsky.social">Bluesky</a></p>
+      </div>
     </div>
     <div class="person">
-      <img class="portrait" src="img/team/jakub.jpg" alt="Jakub Červenka">
-      <h3>Jakub Červenka</h3>
-      <p class="role">Collaborator, climate stress testing</p>
-      <p>Economist working on climate and financial risk. He leads the 1in1000 climate stress-testing programme at Theia Finance Labs in Berlin, run with the University of Oxford Sustainable Finance Group, and advises central banks and development banks on climate stress tests. Previously stress-test modelling at the European Central Bank and risk advisory at Deloitte. With Leith he works on transition-risk and scenario projects.</p>
-      <p class="social"><a href="https://www.linkedin.com/in/jakub-%C4%8Dervenka/">LinkedIn</a></p>
+      <img class="portrait" src="img/team/jakub.jpg" alt="Jakub Červenka" loading="lazy">
+      <div>
+        <h3>Jakub Červenka</h3>
+        <p class="meta">Collaborator on climate stress testing</p>
+        <p>Economist working on climate and financial risk. He leads the 1in1000 climate stress-testing programme at Theia Finance Labs in Berlin, run with the University of Oxford Sustainable Finance Group, and advises central banks and development banks on climate stress tests. Previously he worked on stress-test modelling at the European Central Bank and in risk advisory at Deloitte. With Leith he works on transition-risk and scenario projects.</p>
+        <p class="social"><a href="https://www.linkedin.com/in/jakub-%C4%8Dervenka/">LinkedIn</a></p>
+      </div>
     </div>
   </div>
 </section>
 
-<section id="contact" class="section contact">
-  <h2>A question, a dataset, or both?</h2>
-  <p>We take on short, well-defined projects and longer modelling engagements. Write to us and we'll reply within a couple of days.</p>
-  <p><a class="btn" href="mailto:maxim.oweyssi@leith.org.uk">maxim.oweyssi@leith.org.uk</a></p>
+<section id="contact" class="section">
+  <h2>Contact</h2>
+  <p class="intro">We take on short, well-defined projects and longer modelling engagements. Write to <a href="mailto:maxim.oweyssi@leith.org.uk">maxim.oweyssi@leith.org.uk</a> and we will reply within a couple of days.</p>
+  <p><a class="btn" href="mailto:maxim.oweyssi@leith.org.uk">Email Maxim Oweyssi</a></p>
 </section>
+</main>
 
 <footer>
-  <a class="wordmark wordmark-lg" href="#top"><span class="wm-leith">leith</span><span class="wm-research">research</span></a>
-  <p>© <span id="year">2026</span> Leith Research · Edinburgh, Scotland · <a href="https://github.com/omaxim">GitHub</a></p>
+  <p>Leith Research, Edinburgh, Scotland. &copy; <span id="year">2026</span>. Code on <a href="https://github.com/omaxim">GitHub</a>.</p>
 </footer>
 <script>document.getElementById('year').textContent = new Date().getFullYear()</script>
 
@@ -156,8 +138,9 @@
   <p id="chart-note"></p>
   <div class="chart-wrap"><canvas id="chart"></canvas><img id="chart-img" alt="" hidden></div>
 </dialog>
+<script src="field.js?v=5"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="data.js?v=4"></script>
-<script src="charts.js?v=4"></script>
+<script src="charts.js?v=5"></script>
 </body>
 </html>

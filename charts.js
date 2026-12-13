@@ -1,5 +1,8 @@
-const WINE = '#9c3848', INK = '#4a4744', LINE = '#d9d2c7', SAND = '#c9a96e', SLATE = '#5f7d8c', MOSS = '#7a8c5c', GREYS = ['#9c3848','#5f7d8c','#c9a96e','#7a8c5c','#b8aea3','#e0d8cc'];
-Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+// Chart colours are their own set, separate from the wine brand colour, starting from dark blue.
+const BLUE = '#2f5d7c', GREY = '#8a929c', INK = '#3a3f46', LINE = '#e2e4e8',
+  SERIES = ['#2f5d7c', '#c0823a', '#5f8f6a', '#8e5f8c', '#5aa0bf', '#b0564c', '#7d7a3a', '#2f7f74', '#a07c5a', '#5b6fb0', '#9aa3ad', '#cfa63e', '#6d4c41'],
+  FUELS = ['#8e5f8c', '#5aa0bf', '#5f8f6a', '#2f5d7c', '#c0823a', '#c9ced4'];
+Chart.defaults.font.family = '"IBM Plex Sans", system-ui, sans-serif';
 Chart.defaults.color = INK;
 Chart.defaults.borderColor = LINE;
 
@@ -9,21 +12,21 @@ const CHARTS = {
     note: 'One bubble per green product. Further right: closer to what the Czech Republic already exports well. Higher up: more complex, harder-to-copy product. Bubble size: 2024 export value. Hover for details; click a legend entry to show one group on its own.',
     config: d => { const vals = Object.values(d.groups).flatMap(g => g.data.map(p => p.v)); const lo = Math.sqrt(Math.min(...vals) + 1), hi = Math.sqrt(Math.max(...vals) + 1);
       const r = v => 3 + 22 * (Math.sqrt(v + 1) - lo) / (hi - lo);
-      const sets = Object.entries(d.groups).map(([label, g]) => ({ label, base: g.color, data: g.data.map(p => ({ ...p, r: r(p.v) })), backgroundColor: g.color + 'B3', borderColor: g.color, borderWidth: 1, hoverBorderWidth: 2 }));
+      const sets = Object.entries(d.groups).map(([label, g], gi) => ({ label, base: SERIES[gi % SERIES.length], data: g.data.map(p => ({ ...p, r: r(p.v) })), backgroundColor: SERIES[gi % SERIES.length] + 'B3', borderColor: SERIES[gi % SERIES.length], borderWidth: 1, hoverBorderWidth: 2 }));
       return { type: 'bubble', data: { datasets: sets },
         options: { animation: { duration: 400 },
           scales: { x: { min: 0, max: 100, title: { display: true, text: 'Relatedness to current Czech exports (percentile)' } }, y: { min: 0, max: 100, title: { display: true, text: 'Product complexity (percentile)' } } },
           onHover: (e, els, ch) => { const on = els.length ? els[0].datasetIndex : -1; ch.data.datasets.forEach((ds, i) => { const a = on < 0 ? 'B3' : i === on ? 'FF' : '14'; ds.backgroundColor = ds.base + a; ds.borderColor = ds.base + (on < 0 || i === on ? 'FF' : '14'); }); ch.update('none'); },
           plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } },
               onClick: (e, item, lg) => { const ch = lg.chart, i = item.datasetIndex; const solo = ch._solo === i; ch.data.datasets.forEach((ds, j) => ch.setDatasetVisibility(j, solo || j === i)); ch._solo = solo ? null : i; ch.update(); } },
-            tooltip: { displayColors: false, callbacks: { title: c => c[0].raw.n, label: c => [` HS ${c.raw.hs} · ${c.dataset.label}`, ` Exports 2024: $${c.raw.v.toLocaleString()} M`, ` Relatedness ${c.raw.x}th pct · complexity ${c.raw.y}th pct`] } } } } } }
+            tooltip: { displayColors: false, callbacks: { title: c => c[0].raw.n, label: c => [` HS ${c.raw.hs}, ${c.dataset.label}`, ` Exports 2024: $${c.raw.v.toLocaleString()} M`, ` Relatedness ${c.raw.x}th pct, complexity ${c.raw.y}th pct`] } } } } } }
   },
   levy: {
     title: 'How homes are heated, by house type',
     note: 'Share of dwellings by main heating fuel. Average across the 331 local authorities of England and Wales, so a typical council rather than a national total.',
     config: d => { const types = Object.keys(d), fuels = Object.keys(d[types[0]]);
       return { type: 'bar',
-        data: { labels: types, datasets: fuels.map((f, i) => ({ label: f, data: types.map(t => d[t][f]), backgroundColor: GREYS[i % GREYS.length] })) },
+        data: { labels: types, datasets: fuels.map((f, i) => ({ label: f, data: types.map(t => d[t][f]), backgroundColor: FUELS[i % FUELS.length] })) },
         options: { indexAxis: 'y', scales: { x: { stacked: true, max: 100, title: { display: true, text: '% of dwellings' } }, y: { stacked: true, grid: { display: false } } },
           plugins: { tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.parsed.x}%` } } } } } }
   },
@@ -33,7 +36,7 @@ const CHARTS = {
     config: d => { const techs = Object.keys(d).sort((a, b) => d[a][1] - d[b][1]);
       return { type: 'bar',
         data: { labels: techs, datasets: [
-          { type: 'bar', label: 'Interquartile range', data: techs.map(t => [d[t][0], d[t][2]]), backgroundColor: techs.map(t => d[t][1] < 1 ? WINE + '55' : SLATE + '55'), borderColor: techs.map(t => d[t][1] < 1 ? WINE : SLATE), borderWidth: 1, borderSkipped: false, barPercentage: .5 },
+          { type: 'bar', label: 'Interquartile range', data: techs.map(t => [d[t][0], d[t][2]]), backgroundColor: techs.map(t => d[t][1] < 1 ? BLUE + '55' : GREY + '44'), borderColor: techs.map(t => d[t][1] < 1 ? BLUE : GREY), borderWidth: 1, borderSkipped: false, barPercentage: .5 },
           { type: 'scatter', label: 'Median', data: techs.map(t => ({ x: t, y: d[t][1] })), backgroundColor: INK, pointRadius: 5 } ] },
         options: { scales: { y: { title: { display: true, text: 'capture price ÷ average price' }, min: .5, max: 1.5 }, x: { grid: { display: false } } },
           plugins: { tooltip: { callbacks: { label: c => c.dataset.type === 'scatter' ? ` median ${c.parsed.y}` : ` IQR ${c.raw[0]} – ${c.raw[1]}` } } } } } }
@@ -65,7 +68,6 @@ function openChart(key) {
 }
 document.querySelectorAll('[data-chart], [data-img]').forEach(el => {
   const open = () => el.dataset.img ? openImage(el.dataset.img) : openChart(el.dataset.chart);
-  el.addEventListener('click', e => { if (e.target.closest('a')) return; open(); });
-  el.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+  el.addEventListener('click', open);
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
