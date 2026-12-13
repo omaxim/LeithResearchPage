@@ -314,12 +314,30 @@ function rgb(el, v) {
 
 // cells: x across [-1.5, 1.5], z into the screen (north far away), v height 0..1
 const R = GRID.length, C = GRID[0].length, D = 3 * (R - 1) / (C - 1);
+// Rough outlines of Great Britain, Northern Ireland, Germany and Czechia in grid cells
+// (column, row), from lon/lat through the same ETRS89-LAEA grid: where the field's lines fly.
+const HOME = [[46.3,167.2,60.6,165.2,83.0,164.5,86.4,152.1,80.1,144.9,79.4,136.8,74.7,125.6,75.8,111.3,71.2,101.6,64.1,101.0,56.9,108.3,57.0,119.0,57.6,128.9,64.8,132.0,62.3,142.9,55.8,146.4,57.2,151.6,51.1,154.4,60.3,158.7],
+  [42.9,129.5,50.6,134.7,55.2,133.3,53.9,126.5,48.4,124.3],
+  [105.7,160.9,111.6,146.9,119.2,144.8,119.4,136.0,125.8,137.7,145.4,144.3,146.7,149.0,148.0,154.5,149.0,162.4,150.7,166.2,147.3,168.0,136.9,173.3,145.7,184.8,141.9,195.3,128.5,197.2,112.9,194.7,116.4,184.4,107.2,179.3,105.9,174.5,105.7,168.9],
+  [136.4,173.3,138.9,172.4,147.3,167.2,150.8,167.0,157.4,168.9,161.2,170.9,166.5,172.8,171.6,177.0,163.4,183.5,162.0,185.2,151.8,182.9,145.7,184.8,138.7,179.6]];
+function home(c, r) {
+  for (const P of HOME) {
+    let inside = false;
+    for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) {
+      const xi = P[i], yi = P[i + 1], xj = P[j], yj = P[j + 1];
+      if ((yi > r) !== (yj > r) && c < (xj - xi) * (r - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) return 1;
+  }
+  return 0;
+}
+// x, z, height, home flag per cell
 function cells(step) {
   const out = [];
   for (let r = 0; r < R; r += step) for (let c = 0; c < C; c += step) {
     const ch = GRID[r][c];
     if (ch === ".") continue;
-    out.push((c / (C - 1)) * 3 - 1.5, ((R - 1 - r) / (R - 1) - 0.5) * D, parseInt(ch, 36) / 35);
+    out.push((c / (C - 1)) * 3 - 1.5, ((R - 1 - r) / (R - 1) - 0.5) * D, parseInt(ch, 36) / 35, home(c, r));
   }
   return out;
 }
@@ -398,13 +416,13 @@ function loop(canvas, s, size, draw) {
 
 const VS = `
 precision highp float;
-attribute vec3 aP;       // x, z, height
+attribute vec4 aP;       // x, z, height, 1 inside the UK, Germany or Czechia
 attribute vec2 aCorner;  // corner of the dash quad: along (-1/1), across (-1/1)
 uniform float uT, uLens, uR, uAlpha, uHasMouse, uScale, uHW, uFov, uLenK, uFlow, uFront;
 uniform vec2 uRes, uMouse, uO;
 uniform vec4 uCam;       // cos yaw, sin yaw, cos pitch, sin pitch
 varying vec2 vLocal;
-varying float vL, vA, vAcc;
+varying float vL, vA, vAcc, vB, vF;
 
 vec3 proj(vec3 w) {
   float x1 = w.x * uCam.x - w.z * uCam.y, z1 = w.x * uCam.y + w.z * uCam.x;
@@ -416,16 +434,17 @@ void main() {
   float c = (aP.x + 1.5) * 81.0, r = aP.y * 81.0;
   // the mapped value, breathing slowly, with a gentle swell running west to east
   float hh = aP.z * (1.0 + 0.16 * sin(uT * 0.5 + c * 0.05 + r * 0.07)) + 0.03 * sin(c * 0.06 - uT * 0.6);
-  // scroll wave: a band running north; inside it the field lifts, dense cells lift most
+  // scroll wave: a soft band running north lifts the field a little
   float f = mod(uFront, 4.4) - 2.2, band = exp(-pow((aP.y - f) * 2.2, 2.0));
-  float pin = smoothstep(0.45, 0.8, aP.z);
-  // once the wave has passed, the dense sites keep flying up out of the map in 3D and fade
-  // while scrolling, the dense sites send dashes flying up out of the map in 3D, each on its own
-  // cycle: rise, streak, fade, start again from the ground
-  float ph = fract(uT * 0.45 + fract(sin(c * 12.9898 + r * 78.233) * 43758.5453));
-  float fly = uFlow * smoothstep(0.3, 0.75, aP.z) * ph * ph * 2.2;
-  float lift = uFlow * (band * (0.25 + aP.z * 1.1) + pin * 0.9);
-  hh += lift + fly;
+  float lift = uFlow * band * (0.12 + aP.z * 0.5);
+  hh += lift;
+  // while scrolling, the industrial sites of the UK, Germany and Czechia shoot thin curved lines
+  // into the sky: each grows from its site, bends from a slant into the vertical like an
+  // asymptote, tapers to a hairline, fades, and starts again on its own cycle
+  float ph = fract(uT * 0.35 + fract(sin(c * 12.9898 + r * 78.233) * 43758.5453));
+  float site = step(0.5, aP.w) * smoothstep(0.42, 0.8, aP.z);
+  float grow = uFlow * site * (1.0 - pow(1.0 - ph, 3.0));
+  vF = step(0.02, grow);
   vec3 w = vec3(aP.x, -hh * 0.45, aP.y);
   vec3 p3 = proj(w);
   if (p3.z <= 0.2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -437,22 +456,32 @@ void main() {
     p -= dv / d * uLens * k + vec2(0.0, uLens * 0.35 * k);
     dv = uMouse - p; d = max(length(dv), 1e-3);
   }
+  float depth = clamp((p3.z - uFov + 1.8) / 3.6, 0.0, 1.0);
+  // the world's vertical on screen, so the lines lean with the 3D view
+  vec2 up = proj(w + vec3(0.0, -0.05, 0.0)).xy - p3.xy; up /= max(length(up), 1e-4);
+  if (vF > 0.5) {
+    float L = grow * (40.0 + aP.z * 90.0) * (1.25 - depth * 0.6) * uLenK;
+    vL = L; vB = L * 0.42;
+    vA = (1.0 - smoothstep(0.65, 1.0, ph)) * uAlpha;
+    vAcc = 1.0;
+    vec2 n = vec2(-up.y, up.x);
+    vec2 off = vec2(mix(-uHW * 2.0, L + uHW * 2.0, aCorner.x * 0.5 + 0.5), mix(-uHW * 2.5, vB + uHW * 2.5, aCorner.y * 0.5 + 0.5));
+    vLocal = off;
+    vec2 q = p + up * off.x + n * off.y;
+    gl_Position = vec4(q.x / uRes.x * 2.0 - 1.0, 1.0 - q.y / uRes.y * 2.0, 0.0, 1.0);
+    return;
+  }
   // direction: at the pointer; without one, along the map's east-west axis
   vec2 u = dv / d;
   if (uHasMouse < 0.5) { vec2 e = proj(w + vec3(0.02, 0.0, 0.0)).xy - p3.xy; u = e / max(length(e), 1e-4); }
-  // while lifting, the dashes turn upright
-  // along the world's vertical, so a rising dash leans with the 3D view
-  vec2 up = proj(w + vec3(0.0, -0.05, 0.0)).xy - p3.xy; up /= max(length(up), 1e-4);
-  u = normalize(mix(u, up, clamp((lift + fly) * 1.4, 0.0, 0.95)));
+  u = normalize(mix(u, up, clamp(lift * 1.6, 0.0, 0.8)));
   vec2 n = vec2(-u.y, u.x);
-  float depth = clamp((p3.z - uFov + 1.8) / 3.6, 0.0, 1.0);
-  float len = (3.0 - depth * 1.5) * (0.75 + min(hh, 1.2) * 0.9) * uLenK * (1.0 + min(fly, 1.5) * 2.0); // flyers streak
+  float len = (3.0 - depth * 1.5) * (0.75 + min(hh, 1.2) * 0.9) * uLenK;
   vA = min(1.0, 0.1 + (1.0 - depth) * 0.25 + hh * 0.4) * uAlpha;
-  // red: near the pointer (fading in with the lens), and wherever the scroll wave lifts the field
-  vAcc = clamp(max(smoothstep(0.35, 0.9, k) * step(0.5, uLens), lift * 1.6), 0.0, 1.0);
-  vAcc = max(vAcc, clamp(fly * 4.0, 0.0, 1.0));
-  vA = max(min(1.0, vA + lift * 0.5), vAcc * 0.8) * (1.0 - smoothstep(0.5, 1.0, ph) * step(0.001, fly)); // flyers fade near the top of their climb // red dashes stay solid enough to read
-  vL = len * 0.5;
+  // red near the pointer, fading in with the lens; a faint blush where the scroll wave passes
+  vAcc = clamp(max(smoothstep(0.35, 0.9, k) * step(0.5, uLens), lift * 1.2), 0.0, 1.0);
+  vA = max(min(1.0, vA + lift * 0.4), vAcc * 0.8);
+  vL = len * 0.5; vB = 0.0;
   vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW);
   vLocal = off;
   vec2 q = p + u * off.x + n * off.y;
@@ -464,11 +493,22 @@ precision mediump float;
 uniform float uDpr, uW;
 uniform vec3 uInk, uAcc;
 varying vec2 vLocal;
-varying float vL, vA, vAcc;
+varying float vL, vA, vAcc, vB, vF;
 void main() {
-  // dash with round caps and an antialiased edge; width in CSS px, so it is not tripled at dpr 3
-  float d = length(vec2(max(abs(vLocal.x) - vL, 0.0), vLocal.y));
-  float cov = clamp((uW - d) * uDpr + 0.5, 0.0, 1.0) * vA;
+  float cov;
+  if (vF > 0.5) {
+    // curved line s(t) = b (1 - t)^3: slanted at the site, straight up at the top; width tapers
+    float t = clamp(vLocal.x / max(vL, 1e-3), 0.0, 1.0);
+    float s = vB * pow(1.0 - t, 3.0), ds = -3.0 * vB * pow(1.0 - t, 2.0) / max(vL, 1e-3);
+    float dist = abs(vLocal.y - s) / sqrt(1.0 + ds * ds);
+    float w = uW * mix(1.7, 0.2, t);
+    float ends = smoothstep(-1.0, 0.5, vLocal.x) * (1.0 - smoothstep(vL - 1.0, vL + 0.5, vLocal.x));
+    cov = clamp((w - dist) * uDpr + 0.5, 0.0, 1.0) * vA * ends * mix(1.0, 0.35, t);
+  } else {
+    // dash with round caps and an antialiased edge; width in CSS px, so it is not tripled at dpr 3
+    float d = length(vec2(max(abs(vLocal.x) - vL, 0.0), vLocal.y));
+    cov = clamp((uW - d) * uDpr + 0.5, 0.0, 1.0) * vA;
+  }
   if (cov <= 0.002) discard;
   gl_FragColor = vec4(mix(uInk, uAcc, vAcc) * cov, cov);
 }`;
@@ -497,17 +537,17 @@ function webgl(canvas) {
   const aP = gl.getAttribLocation(prog, "aP"), aC = gl.getAttribLocation(prog, "aCorner");
   let n = 0, built = 0;
   const build = stride => {
-    const pts = cells(stride), data = new Float32Array(pts.length / 3 * 6 * 5);
-    n = pts.length / 3; built = stride;
+    const pts = cells(stride), data = new Float32Array(pts.length / 4 * 6 * 6);
+    n = pts.length / 4; built = stride;
     let k = 0;
     for (let i = 0; i < n; i++) for (let v = 0; v < 6; v++) {
-      data[k++] = pts[i * 3]; data[k++] = pts[i * 3 + 1]; data[k++] = pts[i * 3 + 2];
+      data[k++] = pts[i * 4]; data[k++] = pts[i * 4 + 1]; data[k++] = pts[i * 4 + 2]; data[k++] = pts[i * 4 + 3];
       data[k++] = corners[v * 2]; data[k++] = corners[v * 2 + 1];
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 3, gl.FLOAT, false, 20, 0);
-    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 2, gl.FLOAT, false, 20, 12);
+    gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 4, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 2, gl.FLOAT, false, 24, 16);
   };
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const s = rig(canvas);
@@ -564,7 +604,7 @@ function canvas2d(canvas) {
     };
     ctx.clearRect(0, 0, s.w, s.h);
     for (const b of buckets) b.length = 0;
-    for (let i = 0; i < pts.length; i += 3) {
+    for (let i = 0; i < pts.length; i += 4) {
       const x = pts[i], z = pts[i + 1], c = (x + 1.5) * 81, r = z * 81;
       const hh = pts[i + 2] * (1 + 0.16 * Math.sin(s.t * 0.5 + c * 0.05 + r * 0.07)) + 0.03 * Math.sin(c * 0.06 - s.t * 0.6);
       const y = -hh * 0.45;
