@@ -101,7 +101,10 @@ dialog .close:hover { color: var(--ink); }
   .lede { font-size: 17px; }
   .hero { padding: 36px var(--pr) 44px var(--pl); }
   .lede { max-width: none; }
-  #field { -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+  /* phone: Europe gets its own band above the heading, the text stays on clean paper */
+  #field { position: relative; inset: auto; display: block; height: min(80vw, 360px); margin: 8px 0 -16px;
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); }
+  .hero { padding-top: 0; }
   main > .section:first-child { padding-top: 8px; }
   .section { padding-top: 40px; padding-bottom: 40px; }
   .project { grid-template-columns: 1fr; gap: 16px; padding: 24px 0; }

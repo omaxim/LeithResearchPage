@@ -344,13 +344,14 @@ function rig(canvas) {
   s.layout = () => {
     const narrow = s.w < 760;
     s.fov = 3.4;
-    // desktop: Europe to the right of the heading; phone: behind the text, fainter and finer
-    s.scale = narrow ? Math.min(s.w * 1.1, s.h * 1.0) : Math.min(s.w * 0.46, s.h * 1.1);
-    s.ox = narrow ? s.w * 0.56 : s.w * 0.74;
+    // desktop: Europe to the right of the heading
+    // phone: Europe fills its own band above the heading, as strong as on desktop
+    s.scale = narrow ? Math.min(s.w * 0.95, s.h * 1.15) : Math.min(s.w * 0.46, s.h * 1.1);
+    s.ox = narrow ? s.w * 0.5 : s.w * 0.74;
     s.oy = s.h * 0.5;
-    s.alpha = narrow ? 0.5 : 1;
-    s.lw = narrow ? 0.5 : 0.7;      // half line width, CSS px
-    s.lenK = narrow ? 0.75 : 1;
+    s.alpha = 1;
+    s.lw = narrow ? 0.6 : 0.7;      // half line width, CSS px
+    s.lenK = narrow ? 0.9 : 1;
     s.R0 = Math.max(110, Math.min(s.w, s.h) * 0.3);
     // keep about 3.6 CSS px between neighbouring dashes, so the field never clots into a smear
     const pxPerCell = (3 / s.fov) * s.scale / (C - 1);
