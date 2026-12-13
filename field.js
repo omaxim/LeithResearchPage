@@ -419,8 +419,13 @@ void main() {
   // scroll wave: a band running north; inside it the field lifts, dense cells lift most
   float f = mod(uFront, 4.4) - 2.2, band = exp(-pow((aP.y - f) * 2.2, 2.0));
   float pin = smoothstep(0.45, 0.8, aP.z);
+  // once the wave has passed, the dense sites keep flying up out of the map in 3D and fade
+  // while scrolling, the dense sites send dashes flying up out of the map in 3D, each on its own
+  // cycle: rise, streak, fade, start again from the ground
+  float ph = fract(uT * 0.45 + fract(sin(c * 12.9898 + r * 78.233) * 43758.5453));
+  float fly = uFlow * smoothstep(0.3, 0.75, aP.z) * ph * ph * 2.2;
   float lift = uFlow * (band * (0.25 + aP.z * 1.1) + pin * 0.9);
-  hh += lift;
+  hh += lift + fly;
   vec3 w = vec3(aP.x, -hh * 0.45, aP.y);
   vec3 p3 = proj(w);
   if (p3.z <= 0.2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -436,14 +441,17 @@ void main() {
   vec2 u = dv / d;
   if (uHasMouse < 0.5) { vec2 e = proj(w + vec3(0.02, 0.0, 0.0)).xy - p3.xy; u = e / max(length(e), 1e-4); }
   // while lifting, the dashes turn upright
-  u = normalize(mix(u, vec2(0.0, -1.0), clamp(lift * 1.4, 0.0, 0.9)));
+  // along the world's vertical, so a rising dash leans with the 3D view
+  vec2 up = proj(w + vec3(0.0, -0.05, 0.0)).xy - p3.xy; up /= max(length(up), 1e-4);
+  u = normalize(mix(u, up, clamp((lift + fly) * 1.4, 0.0, 0.95)));
   vec2 n = vec2(-u.y, u.x);
   float depth = clamp((p3.z - uFov + 1.8) / 3.6, 0.0, 1.0);
-  float len = (3.0 - depth * 1.5) * (0.75 + hh * 0.9) * uLenK;
+  float len = (3.0 - depth * 1.5) * (0.75 + min(hh, 1.2) * 0.9) * uLenK * (1.0 + min(fly, 1.5) * 2.0); // flyers streak
   vA = min(1.0, 0.1 + (1.0 - depth) * 0.25 + hh * 0.4) * uAlpha;
   // red: near the pointer (fading in with the lens), and wherever the scroll wave lifts the field
   vAcc = clamp(max(smoothstep(0.35, 0.9, k) * step(0.5, uLens), lift * 1.6), 0.0, 1.0);
-  vA = max(min(1.0, vA + lift * 0.5), vAcc * 0.8); // red dashes stay solid enough to read
+  vAcc = max(vAcc, clamp(fly * 4.0, 0.0, 1.0));
+  vA = max(min(1.0, vA + lift * 0.5), vAcc * 0.8) * (1.0 - smoothstep(0.5, 1.0, ph) * step(0.001, fly)); // flyers fade near the top of their climb // red dashes stay solid enough to read
   vL = len * 0.5;
   vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW);
   vLocal = off;
