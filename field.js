@@ -8,9 +8,14 @@
 //
 // The field shows it as a landscape of short dashes: height is site density, it breathes slowly,
 // the camera orbits and follows the pointer, every dash points at the (smoothed) pointer and the
-// field parts softly around it. WebGL: all geometry in the vertex shader, one static buffer, one
-// draw call per frame. Canvas 2D fallback with every other cell. Static under
-// prefers-reduced-motion, paused when offscreen or in a hidden tab.
+// field parts softly around it. Over the densest cells of the UK, Germany and Czechia stand wine
+// towers, a spike map made of dashes: each a stack of level dashes that climb, slow, shorten and
+// close up under a line across its top, like a curve on its asymptote. They rise in an intro on
+// load, with how far the first screenful is scrolled (on phones the map holds under the bar while
+// the heading's paper slides over it, so the rise is seen whole), and under the pointer or a
+// finger. WebGL: all geometry in the vertex shader, one static buffer, one draw call per frame.
+// Canvas 2D fallback with every other cell. Static (towers up) under prefers-reduced-motion,
+// paused when offscreen or in a hidden tab.
 (function () {
 const GRID = [
 "....................................................................................................................................................................................................................................................",
@@ -341,80 +346,100 @@ function cells(step) {
   }
   return out;
 }
-// Where the trails rise while scrolling: the densest cells inside the UK, Germany and Czechia,
-// thinned so that the strongest site wins each area: no two within 10 cells (140 km) east-west,
-// or 17 north-south, where their curves would rise over each other. x, z, height per trail
-// head; 20 in all.
-let HEADS;
-function heads() {
-  if (HEADS) return HEADS;
+// Where the towers stand: site-dense cells (at least 0.3, about 8 reported sites per 14 km cell)
+// inside the UK, Germany and Czechia, thinned so that the strongest cell wins each area: no two
+// closer than `gap` cells, counted east-west plus 0.6 of north-south (the view foreshortens
+// north-south, and towers side by side on screen would merge). x, z, height per tower.
+function towers(gap) {
   const cand = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
     const ch = GRID[r][c];
     if (ch === ".") continue;
     const v = parseInt(ch, 36) / 35;
-    if (v >= 0.45 && home(c, r)) cand.push([v, c, r]);
+    if (v >= 0.3 && home(c, r)) cand.push([v, c, r]);
   }
   cand.sort((a, b) => b[0] - a[0] || a[2] - b[2] || a[1] - b[1]);
   const keep = [];
-  for (const p of cand) if (keep.every(q => (q[1] - p[1]) ** 2 + (0.6 * (q[2] - p[2])) ** 2 >= 100)) keep.push(p);
-  return (HEADS = keep.map(([v, c, r]) => [(c / (C - 1)) * 3 - 1.5, ((R - 1 - r) / (R - 1) - 0.5) * D, v]));
+  for (const p of cand) if (keep.every(q => (q[1] - p[1]) ** 2 + (0.6 * (q[2] - p[2])) ** 2 >= gap * gap)) keep.push(p);
+  const out = [];
+  for (const [v, c, r] of keep) out.push((c / (C - 1)) * 3 - 1.5, ((R - 1 - r) / (R - 1) - 0.5) * D, v);
+  return out;
 }
-const SEG = 10;   // dashes per trail
+const TICKS = 16;  // dashes per tower, plus one for its asymptote
 
-// Camera and layout shared by both renderers. Returns the per-frame state.
+// Camera, layout and the "rise" of the towers, shared by both renderers.
+// The rise is never driven by scroll speed (on phones momentum scrolling made that jumpy):
+// it is an intro on load, then a function of how far the page is scrolled within its first
+// screenful (so it is reversible and happens while the field is still in view), and it is
+// raised locally under the pointer or a finger.
 function rig(canvas) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const s = { calm, w: 0, h: 0, dpr: 1, sx: -9999, sy: -9999, mx: -9999, my: -9999, push: 0, lastMove: 0,
-    yawT: 0, pitchT: 0, yaw: -0.1, pitch: 0.95, t0: performance.now(), flow: 0, flowT: 0, front: 0 };
+    touch: false, yawT: 0, pitchT: 0, yaw: -0.1, pitch: 0.95, t0: performance.now(), rise: 0 };
+  const REST = 0.28;  // also in the shader and riseAt(): every tower stands at least this high at rest
   s.frame = now => {
     const t = (now - s.t0) / 1000, still = calm.matches;
     const baseYaw = still ? -0.1 : -0.1 + 0.1 * Math.sin(t * 0.09);
     const basePitch = still ? 0.95 : 0.95 + 0.05 * Math.sin(t * 0.07 + 1);
     s.yaw += (baseYaw + s.yawT - s.yaw) * 0.05;
-    s.pitch += (basePitch + s.pitchT - s.pitch) * 0.05;
+    // as the towers rise the camera drops a little towards the horizon, to show them side-on
+    s.pitch += (basePitch - 0.08 * (s.rise - REST) + s.pitchT - s.pitch) * 0.05;
     s.push += ((!still && now - s.lastMove < 1800 ? 1 : 0) - s.push) * 0.06;
     if (s.mx > -9000) { if (s.sx < -9000) { s.sx = s.mx; s.sy = s.my; } s.sx += (s.mx - s.sx) * 0.12; s.sy += (s.my - s.sy) * 0.12; }
     s.t = still ? 0 : t;
     s.still = still;
     s.lens = s.R0 * 0.22 * s.push;
-    // scrolling: energy rises with scroll speed and fades out on its own
-    s.flowT *= 0.94;
-    s.flow += ((still ? 0 : s.flowT) - s.flow) * 0.12;
+    // intro: the towers rise from 0.4 s to 2.2 s, stand, and settle to rest by 5 s
+    const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+    const intro = sm((t - 0.4) / 1.8) * (1 - sm((t - 3.6) / 1.4) * (1 - REST));
+    const y = Math.max(0, scrollY);
+    const scroll = REST + (1 - REST) * sm(y / s.span);
+    const target = still ? 1 : Math.max(intro, scroll);
+    s.rise = still ? 1 : s.rise + (target - s.rise) * 0.1;
+    s.busy = !still && (t < 5.2 || Math.abs(target - s.rise) > 0.002);
   };
   s.layout = () => {
-    const narrow = s.w < 760;
+    const narrow = s.narrow = s.w < 760;
     s.fov = 3.4;
     // desktop: Europe to the right of the heading
-    // phone: Europe fills its own band above the heading, as strong as on desktop
-    s.scale = narrow ? Math.min(s.w * 0.95, s.h * 1.15) : Math.min(s.w * 0.46, s.h * 1.1);
+    // phone: Europe fills its own band above the heading, a little low to leave the towers room
+    s.scale = narrow ? Math.min(s.w * 0.95, s.h * 1.1) : Math.min(s.w * 0.46, s.h * 1.1);
     s.ox = narrow ? s.w * 0.5 : s.w * 0.74;
-    s.oy = s.h * 0.5;
+    s.oy = narrow ? s.h * 0.6 : s.h * 0.5;
     s.alpha = 1;
     s.lw = narrow ? 0.6 : 0.7;      // half line width, CSS px
     s.lenK = narrow ? 0.9 : 1;
     s.R0 = Math.max(110, Math.min(s.w, s.h) * 0.3);
+    s.span = narrow ? 130 : 200;    // scroll distance over which the towers rise fully
     // keep about 3.6 CSS px between neighbouring dashes, so the field never clots into a smear
     const pxPerCell = (3 / s.fov) * s.scale / (C - 1);
     s.stride = Math.max(1, Math.round(3.6 / pxPerCell));
   };
+  const at = (x, y) => {
+    const r = canvas.getBoundingClientRect();
+    s.mx = x - r.left; s.my = y - r.top; s.lastMove = performance.now();
+    return r;
+  };
   addEventListener("pointermove", e => {
     if (e.pointerType === "touch") return;
-    const r = canvas.getBoundingClientRect();
-    s.mx = e.clientX - r.left; s.my = e.clientY - r.top; s.lastMove = performance.now();
+    s.touch = false;
+    const r = at(e.clientX, e.clientY);
     s.yawT = (s.mx / r.width - 0.5) * 0.3;
     s.pitchT = (Math.min(1.5, Math.max(-0.5, s.my / r.height)) - 0.5) * 0.1;
     s.kick && s.kick();
   }, { passive: true });
-  // scrolling sends a wave north across the map: the dashes lift and redden, the densest
-  // industrial sites stick out as red pins (on phones this is the only interaction)
-  let lastY = scrollY;
-  addEventListener("scroll", () => {
-    const dy = scrollY - lastY; lastY = scrollY;
-    s.flowT = Math.min(1, s.flowT + Math.abs(dy) * 0.006);
-    s.front += dy * 0.0035;
+  // touch: a finger on or near the field parts it and raises the towers under it; touchmove
+  // keeps firing (passive) while the page pans, so this works mid-scroll too
+  const onTouch = e => {
+    const p = e.touches[0];
+    if (!p) return;
+    s.touch = true; at(p.clientX, p.clientY);
+    if (s.my > s.h + 60) { s.mx = s.my = -9999; s.sx = s.sy = -9999; return; }
     s.kick && s.kick();
-  }, { passive: true });
+  };
+  addEventListener("touchstart", onTouch, { passive: true });
+  addEventListener("touchmove", onTouch, { passive: true });
+  addEventListener("scroll", () => s.kick && s.kick(), { passive: true });
   return s;
 }
 
@@ -422,14 +447,13 @@ function loop(canvas, s, size, draw) {
   let raf = 0, visible = true;
   const tick = now => {
     s.frame(now); draw();
-    if ((!s.still || s.flow > 0.01) && visible && !document.hidden) raf = requestAnimationFrame(tick); else raf = 0;
+    if ((!s.still || s.busy) && visible && !document.hidden) raf = requestAnimationFrame(tick); else raf = 0;
   };
-  s.kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  s.kick = () => { if (!raf && visible) raf = requestAnimationFrame(tick); };
   new ResizeObserver(() => { size(); s.kick(); }).observe(canvas);
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) s.kick(); }).observe(canvas);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) s.kick(); }, { rootMargin: "80px 0px" }).observe(canvas);
   s.calm.addEventListener("change", s.kick);
   document.addEventListener("visibilitychange", s.kick);
-  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); cancelAnimationFrame(raf); raf = 0; });
   size();
   s.kick();
 }
@@ -437,9 +461,9 @@ function loop(canvas, s, size, draw) {
 const VS = `
 precision highp float;
 attribute vec4 aP;       // x, z, height, then 0/1 (inside the UK, Germany or Czechia) for a
-                         // field dash, or 2 + i for dash i of a trail
+                         // field dash, or 2 + i for dash i of a tower (2 + TICKS: its asymptote)
 attribute vec2 aCorner;  // corner of the dash quad: along (-1/1), across (-1/1)
-uniform float uT, uLens, uR, uAlpha, uHasMouse, uScale, uHW, uFov, uLenK, uFlow, uFront;
+uniform float uT, uLens, uR, uAlpha, uHasMouse, uNear, uScale, uHW, uFov, uLenK, uRise;
 uniform vec2 uRes, uMouse, uO;
 uniform vec4 uCam;       // cos yaw, sin yaw, cos pitch, sin pitch
 varying vec2 vLocal;
@@ -450,21 +474,17 @@ vec3 proj(vec3 w) {
   float y2 = w.y * uCam.z - z1 * uCam.w, z2 = w.y * uCam.w + z1 * uCam.z + uFov;
   return vec3(uO + vec2(x1, y2) / z2 * uScale, z2);
 }
+void hide() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; }
+void emit(vec2 q) { gl_Position = vec4(q.x / uRes.x * 2.0 - 1.0, 1.0 - q.y / uRes.y * 2.0, 0.0, 1.0); }
 
 void main() {
   float c = (aP.x + 1.5) * 81.0, r = aP.y * 81.0;
   // the mapped value, breathing slowly, with a gentle swell running west to east
   float hh = aP.z * (1.0 + 0.16 * sin(uT * 0.5 + c * 0.05 + r * 0.07)) + 0.03 * sin(c * 0.06 - uT * 0.6);
-  // scroll wave: a soft band running north lifts the field a little
-  float f = mod(uFront, 4.4) - 2.2, band = exp(-pow((aP.y - f) * 2.2, 2.0));
-  float lift = uFlow * band * (0.12 + aP.z * 0.5);
-  hh += lift;
-  float trail = step(1.5, aP.w);
-  if (trail > 0.5 && uFlow < 0.03) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = vec3(aP.x, -hh * 0.45, aP.y);
   vec3 p3 = proj(w);
-  if (p3.z <= 0.2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vec2 p = p3.xy;
+  if (p3.z <= 0.2) { hide(); return; }
+  vec2 p = p3.xy, p0 = p;
   vec2 dv = uMouse - p;
   float d = max(length(dv), 1e-3), k = 0.0;
   if (uLens > 0.5 && d < uR) {
@@ -473,50 +493,49 @@ void main() {
     dv = uMouse - p; d = max(length(dv), 1e-3);
   }
   float depth = clamp((p3.z - uFov + 1.8) / 3.6, 0.0, 1.0);
-  // the world's vertical on screen, so the lines lean with the 3D view
-  vec2 up = proj(w + vec3(0.0, -0.05, 0.0)).xy - p3.xy; up /= max(length(up), 1e-4);
-  if (trail > 0.5) {
-    // while scrolling, the densest sites of the UK, Germany and Czechia plot a dashed curve into
-    // the sky: it leaves the site at a slant and bends into the vertical, x = B (1 - e^(-y / Y)),
-    // like a curve closing on its asymptote. Its dashes travel up it, shorter, thinner and further
-    // apart as they climb, and fade out at the top; the curve grows with the scroll energy and
-    // sinks back into its site as the energy fades.
+  // east on screen, for dashes that do not point at the pointer
+  vec2 east = proj(w + vec3(0.02, 0.0, 0.0)).xy - p3.xy; east /= max(length(east), 1e-4);
+  // how far the UK, Germany and Czechia have risen here: a wave from west to east, raised
+  // further under the pointer or finger
+  float rise = max(min(uRise, 0.28), clamp(uRise * 1.4 - 0.4 * (aP.x + 1.5) / 3.0, 0.0, 1.0));
+  rise = max(rise, uNear * smoothstep(uR * 1.3, uR * 0.25, length(uMouse - p0)));
+  rise = rise * rise * (3.0 - 2.0 * rise);
+  if (aP.w > 1.5) {
+    // a tower over a site-dense cell: a stack of dashes standing on the map, as tall as the
+    // site density. The dashes climb it and slow down as they near the top, shorter, thinner
+    // and closer together, closing on a fixed line drawn across the top: the asymptote.
+    float i = aP.w - 2.0, cap = step(${TICKS}.0 - 0.5, i);
     float seed = fract(sin(c * 12.9898 + r * 78.233) * 43758.5453);
-    float reveal = 1.15 * smoothstep(0.03, 0.55, uFlow);
-    float u = (aP.w - 2.0 + fract(uT * 0.5 + seed)) / ${SEG}.0;
-    float H = (48.0 + aP.z * 70.0) * (1.2 - depth * 0.5) * uLenK * (0.75 + 0.25 * min(reveal, 1.0));
-    float y = H * u * (0.45 + 0.55 * u);
-    float B = H * (0.16 + 0.06 * seed), Y = H * 0.1, e = exp(-y / Y);
-    // the asymptote: the world's vertical, pulled most of the way to the screen's, so that the
-    // perspective does not splay the curves apart
-    vec2 v = normalize(mix(up, vec2(0.0, -1.0), 0.65)), side = vec2(-v.y, v.x);
-    vec2 t = normalize(v + side * (B / Y * e));
-    vec2 ctr = p + v * y + side * B * (1.0 - e);
-    vA = smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.5, 1.0, u)) * (1.0 - smoothstep(reveal - 0.18, reveal, u)) * uAlpha;
+    float u = cap > 0.5 ? 1.0 : (i + fract(uT * 0.16 + seed)) / ${TICKS}.0;
+    float f = (1.0 - exp(-3.4 * u)) / (1.0 - exp(-3.4));
+    float H = (0.1 + 1.05 * pow(aP.z, 1.6)) * rise;
+    // drawn straight up the screen, as in a spike map: no perspective splay, the towers stand
+    // parallel; their screen height still follows the 3D view
+    vec2 q0 = p - vec2(0.0, length(proj(w + vec3(0.0, -H * f, 0.0)).xy - p3.xy));
+    float base = (3.0 - depth * 1.5) * uLenK;
+    vA = (cap > 0.5 ? 0.95 : smoothstep(0.0, 0.06, u) * (1.0 - 0.3 * u)) * smoothstep(0.03, 0.25, rise) * uAlpha;
+    if (vA < 0.01) { hide(); return; }
     vAcc = 1.0;
-    vB = mix(1.3, 0.5, u);
-    vL = mix(2.0, 0.5, u) * uLenK;
-    vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW * 1.3);
+    vL = cap > 0.5 ? base * 1.1 : base * mix(0.42, 0.22, u);
+    vB = cap > 0.5 ? 1.0 : mix(1.15, 0.8, u);
+    vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW * 1.25);
     vLocal = off;
-    vec2 q = ctr + t * off.x + vec2(-t.y, t.x) * off.y;
-    gl_Position = vec4(q.x / uRes.x * 2.0 - 1.0, 1.0 - q.y / uRes.y * 2.0, 0.0, 1.0);
+    emit(q0 + off);  // level dashes
     return;
   }
   // direction: at the pointer; without one, along the map's east-west axis
-  vec2 u = dv / d;
-  if (uHasMouse < 0.5) { vec2 e = proj(w + vec3(0.02, 0.0, 0.0)).xy - p3.xy; u = e / max(length(e), 1e-4); }
-  u = normalize(mix(u, up, clamp(lift * 1.6, 0.0, 0.8)));
+  vec2 u = normalize(mix(east, dv / d, uHasMouse));
   vec2 n = vec2(-u.y, u.x);
   float len = (3.0 - depth * 1.5) * (0.75 + min(hh, 1.2) * 0.9) * uLenK;
   vA = min(1.0, 0.1 + (1.0 - depth) * 0.25 + hh * 0.4) * uAlpha;
-  // red near the pointer, fading in with the lens; a faint blush where the scroll wave passes
-  vAcc = clamp(max(smoothstep(0.35, 0.9, k) * step(0.5, uLens), lift * 1.2), 0.0, 1.0);
-  vA = max(min(1.0, vA + lift * 0.4), vAcc * 0.8);
+  // red near the pointer, fading in with the lens; the UK, Germany and Czechia redden as they rise
+  float lensRed = smoothstep(0.35, 0.9, k) * step(0.5, uLens);
+  vAcc = clamp(max(lensRed, aP.w * rise * 0.7), 0.0, 1.0);
+  vA = max(vA, lensRed * 0.75);
   vL = len * 0.5; vB = 1.0;
   vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW);
   vLocal = off;
-  vec2 q = p + u * off.x + n * off.y;
-  gl_Position = vec4(q.x / uRes.x * 2.0 - 1.0, 1.0 - q.y / uRes.y * 2.0, 0.0, 1.0);
+  emit(p + u * off.x + n * off.y);
 }`;
 
 const FS = `
@@ -527,7 +546,7 @@ varying vec2 vLocal;
 varying float vL, vA, vAcc, vB;
 void main() {
   // dash with round caps and an antialiased edge; width in CSS px (times vB, which tapers the
-  // trail dashes), so it is not tripled at dpr 3
+  // tower dashes), so it is not tripled at dpr 3
   float d = length(vec2(max(abs(vLocal.x) - vL, 0.0), vLocal.y));
   float cov = clamp((uW * vB - d) * uDpr + 0.5, 0.0, 1.0) * vA;
   if (cov <= 0.002) discard;
@@ -542,25 +561,34 @@ function webgl(canvas) {
     if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x) || "shader");
     return x;
   };
-  const prog = gl.createProgram();
-  try {
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error("link");
-  } catch (e) { return false; }
-  gl.useProgram(prog);
+  // program, uniforms and buffer; run again if the context is lost and given back (iOS drops
+  // the WebGL contexts of background tabs)
   const U = {};
-  for (const n of ["uFlow", "uFront", "uT", "uLens", "uR", "uAlpha", "uHasMouse", "uScale", "uHW", "uFov", "uLenK", "uRes", "uMouse", "uO", "uCam", "uInk", "uAcc", "uDpr", "uW"])
-    U[n] = gl.getUniformLocation(prog, n);
+  let prog, buf, aP, aC;
+  const setup = () => {
+    prog = gl.createProgram();
+    try {
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error("link");
+    } catch (e) { return false; }
+    gl.useProgram(prog);
+    for (const n of ["uRise", "uNear", "uT", "uLens", "uR", "uAlpha", "uHasMouse", "uScale", "uHW", "uFov", "uLenK", "uRes", "uMouse", "uO", "uCam", "uInk", "uAcc", "uDpr", "uW"])
+      U[n] = gl.getUniformLocation(prog, n);
+    buf = gl.createBuffer();
+    aP = gl.getAttribLocation(prog, "aP"); aC = gl.getAttribLocation(prog, "aCorner");
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    return true;
+  };
+  if (!setup()) return false;
   // one static buffer: 6 vertices (two triangles) per dash, each with the cell and its corner,
-  // the field's dashes first and then the trails' (SEG per trail head, placed by the shader).
+  // the field's dashes first and then the towers' (TICKS + 1 per tower, placed by the shader).
   // Rebuilt only when the screen size changes the cell spacing.
-  const buf = gl.createBuffer(), corners = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
-  const aP = gl.getAttribLocation(prog, "aP"), aC = gl.getAttribLocation(prog, "aCorner");
+  const corners = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
   let n = 0, built = 0;
   const build = stride => {
-    const pts = cells(stride);
-    for (const [x, z, v] of heads()) for (let i = 0; i < SEG; i++) pts.push(x, z, v, 2 + i);
+    const pts = cells(stride), tw = towers(stride * 3);
+    for (let j = 0; j < tw.length; j += 3) for (let i = 0; i <= TICKS; i++) pts.push(tw[j], tw[j + 1], tw[j + 2], 2 + i);
     const data = new Float32Array(pts.length / 4 * 6 * 6);
     n = pts.length / 4; built = stride;
     let k = 0;
@@ -573,12 +601,12 @@ function webgl(canvas) {
     gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 4, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 2, gl.FLOAT, false, 24, 16);
   };
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const s = rig(canvas);
-  let ink, acc;
+  let ink, acc, lost = false;
   const size = () => {
-    s.dpr = Math.min(3, devicePixelRatio || 1);
     s.w = canvas.clientWidth; s.h = canvas.clientHeight;
+    // dpr 3 phones draw at 2: the dashes stay crisp and the fill rate drops by more than half
+    s.dpr = Math.min(s.w < 760 ? 2 : 3, devicePixelRatio || 1);
     s.layout();
     if (s.stride !== built) build(s.stride);
     canvas.width = Math.max(1, Math.round(s.w * s.dpr)); canvas.height = Math.max(1, Math.round(s.h * s.dpr));
@@ -586,26 +614,30 @@ function webgl(canvas) {
     ink = rgb(canvas, "--ink"); acc = rgb(canvas, "--wine");
   };
   const draw = () => {
+    if (lost) return;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    const has = s.sx > -9000 ? (s.touch ? s.push : 1) : 0;
     gl.uniform1f(U.uT, s.t); gl.uniform1f(U.uLens, s.lens); gl.uniform1f(U.uR, s.R0);
-    gl.uniform1f(U.uAlpha, s.alpha); gl.uniform1f(U.uHasMouse, s.sx > -9000 ? 1 : 0);
+    gl.uniform1f(U.uAlpha, s.alpha); gl.uniform1f(U.uHasMouse, has); gl.uniform1f(U.uNear, s.sx > -9000 ? s.push : 0);
     gl.uniform1f(U.uScale, s.scale); gl.uniform1f(U.uFov, s.fov); gl.uniform1f(U.uLenK, s.lenK);
     gl.uniform1f(U.uW, s.lw); gl.uniform1f(U.uHW, s.lw + 1 / s.dpr); gl.uniform1f(U.uDpr, s.dpr);
     gl.uniform2f(U.uRes, s.w, s.h); gl.uniform2f(U.uMouse, s.sx, s.sy); gl.uniform2f(U.uO, s.ox, s.oy);
     gl.uniform4f(U.uCam, Math.cos(s.yaw), Math.sin(s.yaw), Math.cos(s.pitch), Math.sin(s.pitch));
     gl.uniform3fv(U.uInk, ink); gl.uniform3fv(U.uAcc, acc);
-    gl.uniform1f(U.uFlow, s.flow); gl.uniform1f(U.uFront, s.front);
+    gl.uniform1f(U.uRise, s.rise);
     gl.drawArrays(gl.TRIANGLES, 0, n * 6);
   };
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; });
+  canvas.addEventListener("webglcontextrestored", () => { if (!setup()) return; lost = false; built = 0; size(); s.kick(); });
   loop(canvas, s, size, draw);
   return true;
 }
 
-// Canvas 2D fallback: the same picture from every other cell, batched into 20 strokes.
+// Canvas 2D fallback: the same picture from every other cell, batched into a few strokes.
 function canvas2d(canvas) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  let pts = [], built = 0;
+  let pts = [], tw = [], built = 0;
   const LEVELS = 10, buckets = Array.from({ length: LEVELS * 2 }, () => []);
   const s = rig(canvas);
   let ink, acc;
@@ -616,24 +648,32 @@ function canvas2d(canvas) {
     ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
     s.layout();
     const st = Math.max(2, s.stride);
-    if (st !== built) { pts = cells(st); built = st; }
+    if (st !== built) { pts = cells(st); tw = towers(st * 3); built = st; }
     ink = rgb(canvas, "--ink").map(v => Math.round(v * 255)); acc = rgb(canvas, "--wine").map(v => Math.round(v * 255));
   };
+  const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   const draw = () => {
-    const cy = Math.cos(s.yaw), sy0 = Math.sin(s.yaw), cp = Math.cos(s.pitch), sp = Math.sin(s.pitch);
+    const cy = Math.cos(s.yaw), sy0 = Math.sin(s.yaw), cp = Math.cos(s.pitch), sp = Math.sin(s.pitch), oy = s.oy;
     const proj = (x, y, z) => {
       const x1 = x * cy - z * sy0, z1 = x * sy0 + z * cy;
       const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp + s.fov;
-      return [s.ox + (x1 / z2) * s.scale, s.oy + (y2 / z2) * s.scale, z2];
+      return [s.ox + (x1 / z2) * s.scale, oy + (y2 / z2) * s.scale, z2];
     };
+    const near = s.sx > -9000 ? s.push : 0;
+    const riseAt = (x, px, py) => {
+      let r = Math.max(Math.min(s.rise, 0.28), Math.min(1, Math.max(0, s.rise * 1.4 - 0.4 * (x + 1.5) / 3)));
+      if (near) r = Math.max(r, near * sm((s.R0 * 1.3 - Math.hypot(s.sx - px, s.sy - py)) / (s.R0 * 1.05)));
+      return r * r * (3 - 2 * r);
+    };
+    const height = (x, z, v) => { const c = (x + 1.5) * 81, r = z * 81; return v * (1 + 0.16 * Math.sin(s.t * 0.5 + c * 0.05 + r * 0.07)) + 0.03 * Math.sin(c * 0.06 - s.t * 0.6); };
     ctx.clearRect(0, 0, s.w, s.h);
     for (const b of buckets) b.length = 0;
     for (let i = 0; i < pts.length; i += 4) {
-      const x = pts[i], z = pts[i + 1], c = (x + 1.5) * 81, r = z * 81;
-      const hh = pts[i + 2] * (1 + 0.16 * Math.sin(s.t * 0.5 + c * 0.05 + r * 0.07)) + 0.03 * Math.sin(c * 0.06 - s.t * 0.6);
+      const x = pts[i], z = pts[i + 1], hh = height(x, z, pts[i + 2]);
       const y = -hh * 0.45;
       let [px, py, z2] = proj(x, y, z);
       if (z2 <= 0.2) continue;
+      const own = pts[i + 3] && pts[i + 2] > 0.1 ? riseAt(x, px, py) : 0;
       let dx = s.sx - px, dy = s.sy - py, d = Math.hypot(dx, dy) || 1, k = 0;
       if (s.lens > 0.5 && d < s.R0) {
         const q = 1 - d / s.R0; k = q * q * (3 - 2 * q);
@@ -642,12 +682,30 @@ function canvas2d(canvas) {
       }
       if (px < -6 || px > s.w + 6 || py < -6 || py > s.h + 6) continue;
       let ux = dx / d, uy = dy / d;
-      if (s.sx < -9000) { const e = proj(x + 0.02, y, z), el = Math.hypot(e[0] - px, e[1] - py) || 1; ux = (e[0] - px) / el; uy = (e[1] - py) / el; }
+      if (s.sx < -9000 || s.touch) { const e = proj(x + 0.02, y, z), el = Math.hypot(e[0] - px, e[1] - py) || 1; ux = (e[0] - px) / el; uy = (e[1] - py) / el; }
       const depth = Math.min(1, Math.max(0, (z2 - s.fov + 1.8) / 3.6));
       const len = (3 - depth * 1.5) * (0.75 + hh * 0.9) * s.lenK * 1.3;
       const a = Math.min(1, 0.1 + (1 - depth) * 0.25 + hh * 0.4) * s.alpha;
       const q = Math.min(LEVELS - 1, Math.round(a * (LEVELS - 1)));
-      buckets[(k > 0.8 ? LEVELS : 0) + q].push(px - ux * len * 0.5, py - uy * len * 0.5, px + ux * len * 0.5, py + uy * len * 0.5);
+      buckets[(k > 0.8 || own > 0.5 ? LEVELS : 0) + q].push(px - ux * len * 0.5, py - uy * len * 0.5, px + ux * len * 0.5, py + uy * len * 0.5);
+    }
+    // towers: a stack of short level dashes over each dense cell, closing on its asymptote
+    for (let j = 0; j < tw.length; j += 3) {
+      const x = tw[j], z = tw[j + 1], v = tw[j + 2], y = -height(x, z, v) * 0.45;
+      const [px, py, z2] = proj(x, y, z);
+      if (z2 <= 0.2) continue;
+      const rise = riseAt(x, px, py);
+      if (rise < 0.05) continue;
+      const H = (0.1 + 1.05 * Math.pow(v, 1.6)) * rise;
+      const depth = Math.min(1, Math.max(0, (z2 - s.fov + 1.8) / 3.6)), base = (3 - depth * 1.5) * s.lenK;
+      for (let i = 0; i <= TICKS; i++) {
+        const u = i === TICKS ? 1 : (i + ((s.t * 0.16 + (j * 0.618)) % 1)) / TICKS;
+        const f = (1 - Math.exp(-3.4 * u)) / (1 - Math.exp(-3.4));
+        const hy = proj(x, y - H * f, z), qx = px, qy = py - Math.hypot(hy[0] - px, hy[1] - py);
+        const L = i === TICKS ? base * 1.1 : base * (0.42 - 0.2 * u);
+        const a = (i === TICKS ? 0.85 : 1 - 0.45 * u) * Math.min(1, rise * 4);
+        buckets[LEVELS + Math.min(LEVELS - 1, Math.round(a * (LEVELS - 1)))].push(qx - L, qy, qx + L, qy);
+      }
     }
     ctx.lineCap = "round";
     ctx.lineWidth = s.lw * 2;

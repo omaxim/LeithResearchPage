@@ -125,10 +125,12 @@ dialog .close:hover { color: var(--ink); }
   .lede { font-size: 17px; }
   .hero { padding: 36px var(--pr) 44px var(--pl); }
   .lede { max-width: none; }
-  /* phone: Europe gets its own band above the heading, the text stays on clean paper */
-  #field { position: relative; inset: auto; display: block; height: min(80vw, 360px); margin: 8px 0 -16px;
+  /* phone: Europe gets its own band above the heading, the text stays on clean paper. The band
+     holds under the bar while the heading's paper slides up over it, so the towers rise in view */
+  .top { overflow: visible; }
+  #field { position: sticky; inset: auto; top: calc(56px + env(safe-area-inset-top)); display: block; height: min(80vw, 360px); margin: 8px 0 -16px;
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); }
-  .hero { padding-top: 0; }
+  .hero { padding-top: 0; background: var(--paper); }
   main > .section:first-child { padding-top: 8px; }
   .section { padding-top: 40px; padding-bottom: 40px; }
   .project { grid-template-columns: 1fr; gap: 16px; padding: 24px 0; }
