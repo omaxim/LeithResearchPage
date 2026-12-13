@@ -15,7 +15,8 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  .nav .here, .nav { transition: none; } html { scroll-behavior: auto; } }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
 a { color: var(--wine); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--wine) 35%, transparent); text-underline-offset: 3px; transition: color .12s, text-decoration-color .12s; }
 a:hover { color: var(--wine-2); text-decoration-color: currentColor; }
@@ -28,7 +29,17 @@ img { max-width: 100%; display: block; }
 :focus-visible { outline: 2px solid var(--wine); outline-offset: 2px; }
 
 /* nav */
-.nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: calc(14px + env(safe-area-inset-top)) var(--pr) 14px var(--pl); background: var(--paper); border-bottom: 1px solid var(--line); }
+.nav { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: calc(14px + env(safe-area-inset-top)) var(--pr) 14px var(--pl);
+  background: color-mix(in srgb, var(--paper) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid transparent; transition: border-color .25s, padding .25s; }
+.nav.scrolled { border-bottom-color: var(--line); padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
+/* reading progress: a wine hairline along the bottom of the bar */
+.nav .progress { position: absolute; left: 0; bottom: -1px; height: 2px; width: 100%; background: var(--wine); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); pointer-events: none; }
+/* the section you are in: wine link with the logo's dot under it, gliding between links */
+.nav ul { position: relative; }
+.nav li a[aria-current] { color: var(--wine); }
+.nav .here { position: absolute; left: 0; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--wine); opacity: 0; transform: translateX(var(--x, 0)); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1), opacity .25s; pointer-events: none; }
+.nav .here.on { opacity: 1; }
 .logo { font-size: 21px; font-weight: 400; color: var(--ink); text-decoration: none; letter-spacing: -0.005em; white-space: nowrap; }
 .logo b { font-weight: 600; }
 .logo:hover { color: var(--ink); }
@@ -121,10 +132,12 @@ dialog .close:hover { color: var(--ink); }
 }
 /* phones: logo on its own line, links below it with room to tap; the bar scrolls away */
 @media (max-width: 560px) {
-  .nav { position: relative; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: 10px; }
-  .logo { font-size: 21px; }
-  .nav ul { gap: 24px; }
-  .nav li a { display: inline-block; padding: 6px 0; font-size: 15px; }
+  /* phones: one compact row that stays at the top */
+  .nav, .nav.scrolled { padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
+  .logo { font-size: 18px; }
+  .nav ul { gap: 14px; }
+  .nav li a { display: inline-block; padding: 8px 0; font-size: 14px; }
+  .nav .here { bottom: 0; }
   dialog { padding: 20px 16px; }
   .chart-wrap { height: min(420px, 55vh); }
   dialog p { font-size: 15px; }
