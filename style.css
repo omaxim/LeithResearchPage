@@ -162,7 +162,11 @@ dialog .close:hover { color: var(--ink); }
 .logo { position: relative; overflow: visible; -webkit-tap-highlight-color: transparent; }
 .logo:focus-visible { outline-offset: 4px; }
 .logo .i, .ldr .i { position: relative; }
-.logo .dot, .ldr .dot { position: absolute; left: 50%; bottom: .877em; width: .236em; height: .236em; margin-left: -.118em; transform-origin: 50% 100%; pointer-events: none; }
+.logo .base { display: inline-block; position: relative; width: 0; height: 0; vertical-align: baseline; }
+/* logo: the dot hangs from a zero-size box on the baseline, at the measured stem height of the
+   font actually in use (logo.js sets --lr-xh/--lr-iw), so a fallback font can never misplace it */
+.logo .dot { position: absolute; left: calc(var(--lr-iw, .27em) * -.5); bottom: calc(var(--lr-xh, .53em) + .09em); width: .236em; height: .236em; margin-left: -.118em; transform-origin: 50% 100%; pointer-events: none; }
+.ldr .dot { position: absolute; left: 50%; bottom: .877em; width: .236em; height: .236em; margin-left: -.118em; transform-origin: 50% 100%; pointer-events: none; }
 .dot .core { position: absolute; inset: 0; border-radius: 50%; background: var(--wine); }
 .logo .dot::before, .logo .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--wine); opacity: 0; }
 .logo .dot i { position: absolute; left: 50%; top: 50%; width: .3em; height: .085em; margin: -.0425em 0 0 -.15em; border-radius: .05em; background: var(--wine); opacity: 0; }

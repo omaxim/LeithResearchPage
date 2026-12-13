@@ -6,6 +6,20 @@
   const logo = document.querySelector('.logo'), dot = logo && logo.querySelector('.dot');
   if (!dot) return;
   for (let k = 0; k < 7; k++) { const d = document.createElement('i'); d.style.setProperty('--a', (k * 51.4 + 10).toFixed(1) + 'deg'); dot.appendChild(d); }
+  // the dot's height comes from the real glyph of the font in use (Plex, or a fallback while it loads)
+  const cv = document.createElement('canvas').getContext('2d');
+  const fit = () => {
+    const i = logo.querySelector('.i'); if (!i || !cv) return;
+    const cs = getComputedStyle(i), px = parseFloat(cs.fontSize) || 16;
+    cv.font = `${cs.fontStyle} ${cs.fontWeight} ${px}px ${cs.fontFamily}`;
+    const m = cv.measureText('ı'); if (!m.actualBoundingBoxAscent) return;
+    logo.style.setProperty('--lr-xh', (m.actualBoundingBoxAscent / px).toFixed(4) + 'em');
+    logo.style.setProperty('--lr-iw', (m.width / px).toFixed(4) + 'em');
+  };
+  fit();
+  document.fonts && document.fonts.ready.then(fit);
+  document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', fit);
+  addEventListener('resize', fit);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const timers = {};
   const play = (c, ms) => {
