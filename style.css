@@ -126,3 +126,62 @@ dialog .close:hover { color: var(--ink); }
   .chart-wrap { height: min(420px, 55vh); }
   dialog p { font-size: 15px; }
 }
+
+/* logo: "Leith Research" with a wine dot on the cap line in place of the i's dot.
+   The dot is positioned from the glyph's own box (IBM Plex Sans: ascent 1.025em, descent 0.275em),
+   centred 0.72em above the baseline, so it sits inside the line box and never clips; overflow stays visible. */
+.logo { position: relative; overflow: visible; -webkit-tap-highlight-color: transparent; }
+.logo:focus-visible { outline-offset: 4px; }
+.logo .i, .ldr .i { position: relative; }
+.logo .dot, .ldr .dot { position: absolute; left: 50%; bottom: .877em; width: .236em; height: .236em; margin-left: -.118em; transform-origin: 50% 100%; pointer-events: none; }
+.dot .core { position: absolute; inset: 0; border-radius: 50%; background: var(--wine); }
+.logo .dot::before, .logo .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--wine); opacity: 0; }
+.logo .dot i { position: absolute; left: 50%; top: 50%; width: .3em; height: .085em; margin: -.0425em 0 0 -.15em; border-radius: .05em; background: var(--wine); opacity: 0; }
+
+/* hover or keyboard focus: the dot crouches, jumps and lands with a small rebound */
+@keyframes lr-jump {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  12% { transform: translateY(0) scale(1.16, .84); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  44% { transform: translateY(-.34em) scale(.93, 1.07); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  74% { transform: translateY(0) scale(1.12, .88); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  87% { transform: translateY(-.05em); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  100% { transform: translateY(0); }
+}
+/* page load: the dot pops in with two ripple rings, like a pin landing on a map */
+@keyframes lr-pop { 0% { transform: scale(0); animation-timing-function: cubic-bezier(.2, .8, .3, 1.2); } 35% { transform: scale(1.18); } 55% { transform: scale(.95); } 72%, 100% { transform: scale(1); } }
+@keyframes lr-ring { 0% { transform: scale(.9); opacity: 0; } 25% { transform: scale(1); opacity: .9; } 100% { transform: scale(3.4); opacity: 0; } }
+/* arriving at a section from the nav: one pulse */
+@keyframes lr-pulse { 0% { transform: scale(1); animation-timing-function: cubic-bezier(0, .55, .45, 1); } 30% { transform: scale(1.38); animation-timing-function: ease-in-out; } 62% { transform: scale(.93); } 100% { transform: scale(1); } }
+/* back at the top: the dot splits into the hero field's dashes and recombines */
+@keyframes lr-vanish { 0% { transform: scale(1); } 18%, 78% { transform: scale(0); } 90% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes lr-dash {
+  0% { transform: rotate(var(--a)) translateX(0) scale(0); opacity: 0; }
+  14% { opacity: 1; }
+  38% { transform: rotate(calc(var(--a) + 30deg)) translateX(.5em) scale(1); }
+  62% { transform: rotate(calc(var(--a) + 60deg)) translateX(.5em) scale(1); opacity: 1; }
+  86% { transform: rotate(calc(var(--a) + 90deg)) translateX(0) scale(.3); opacity: 1; }
+  100% { transform: rotate(calc(var(--a) + 90deg)) translateX(0) scale(0); opacity: 0; }
+}
+/* loading: the dot bounces on the stem */
+@keyframes lr-load {
+  0%, 100% { transform: translateY(0) scale(1.16, .84); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  12% { transform: translateY(-.04em); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  50% { transform: translateY(-.44em) scale(.95, 1.05); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  92% { transform: translateY(0) scale(.94, 1.06); }
+}
+.logo:hover .dot, .logo:focus-visible .dot, .logo.jump .dot { animation: lr-jump .55s both; }
+.logo.ping .core { animation: lr-pop 1s both; }
+.logo.ping .dot::before { animation: lr-ring 1s .12s cubic-bezier(.2, .6, .35, 1) both; }
+.logo.ping .dot::after { animation: lr-ring 1s .3s cubic-bezier(.2, .6, .35, 1) both; }
+.logo.pulse .core { animation: lr-pulse .7s both; }
+.logo.split .core { animation: lr-vanish 1.4s both; }
+.logo.split .dot i { animation: lr-dash 1.4s cubic-bezier(.4, 0, .3, 1) both; }
+
+/* loader in the chart dialog: a large i whose dot bounces */
+.ldr { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 600 48px/1.3 var(--sans); color: var(--ink); }
+.ldr .dot { animation: lr-load .75s infinite; }
+.ldr .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .logo .dot, .logo .dot *, .logo .dot::before, .logo .dot::after, .ldr .dot { animation: none !important; }
+}

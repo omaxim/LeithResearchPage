@@ -2,9 +2,18 @@
 const BLUE = '#2f5d7c', GREY = '#8a929c', INK = '#3a3f46', LINE = '#e2e4e8',
   SERIES = ['#2f5d7c', '#c0823a', '#5f8f6a', '#8e5f8c', '#5aa0bf', '#b0564c', '#7d7a3a', '#2f7f74', '#a07c5a', '#5b6fb0', '#9aa3ad', '#cfa63e', '#6d4c41'],
   FUELS = ['#8e5f8c', '#5aa0bf', '#5f8f6a', '#2f5d7c', '#c0823a', '#c9ced4'];
-Chart.defaults.font.family = '"IBM Plex Sans", system-ui, sans-serif';
-Chart.defaults.color = INK;
-Chart.defaults.borderColor = LINE;
+
+// Chart.js and the chart data load on first use (or when a chart is hovered), not with the page.
+// While they load, the dialog shows the logo's i with its dot bouncing.
+const load = src => new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
+let ready;
+const ensure = () => ready || (ready = Promise.all([load('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'), load('data.js?v=4')]).then(() => {
+  Chart.defaults.font.family = '"IBM Plex Sans", system-ui, sans-serif';
+  Chart.defaults.color = INK;
+  Chart.defaults.borderColor = LINE;
+}).catch(e => { ready = null; throw e; }));
+const ldr = document.getElementById('chart-ldr');
+const loading = on => { ldr.hidden = !on; };
 
 const CHARTS = {
   green: {
@@ -50,28 +59,41 @@ const IMAGES = {
 };
 function openImage(src) {
   const c = IMAGES[src]; if (!c) return;
+  want = null;
   document.getElementById('chart-title').textContent = c.title;
   document.getElementById('chart-note').textContent = c.note;
   if (chart) { chart.destroy(); chart = null; }
   document.getElementById('chart').hidden = true;
-  const im = document.getElementById('chart-img'); im.src = src; im.alt = c.title; im.hidden = false;
+  const im = document.getElementById('chart-img');
+  im.hidden = true; loading(true);
+  im.onload = im.onerror = () => { loading(false); im.hidden = false; };
+  im.alt = c.title; im.src = src;
+  if (im.complete && im.naturalWidth) im.onload();
   dlg.showModal();
 }
-function openChart(key) {
+let want;
+async function openChart(key) {
   const c = CHARTS[key]; if (!c) return;
-  document.getElementById('chart-img').hidden = true; document.getElementById('chart').hidden = false;
+  want = key;
+  const cv = document.getElementById('chart');
+  document.getElementById('chart-img').hidden = true;
   document.getElementById('chart-title').textContent = c.title;
   document.getElementById('chart-note').textContent = c.note;
-  if (chart) chart.destroy();
+  if (chart) { chart.destroy(); chart = null; }
+  if (!dlg.open) dlg.showModal();
+  cv.hidden = true; loading(true);
+  try { await ensure(); } catch (e) { loading(false); document.getElementById('chart-note').textContent = c.note + ' (The chart could not be loaded. Please try again.)'; return; }
+  if (want !== key || !dlg.open) return;
+  loading(false); cv.hidden = false;
   const cfg = c.config(DATA[key]);
   cfg.options.maintainAspectRatio = false;
   // on a phone a long legend would squeeze the plot to nothing; hover and tap still show each group
   if (innerWidth < 600 && cfg.data.datasets.length > 8) cfg.options.plugins.legend.display = false;
-  chart = new Chart(document.getElementById('chart'), cfg);
-  dlg.showModal();
+  chart = new Chart(cv, cfg);
 }
 document.querySelectorAll('[data-chart], [data-img]').forEach(el => {
   const open = () => el.dataset.img ? openImage(el.dataset.img) : openChart(el.dataset.chart);
   el.addEventListener('click', open);
+  if (el.dataset.chart) ['pointerenter', 'focus'].forEach(ev => el.addEventListener(ev, () => ensure().catch(() => {}), { once: true }));
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
