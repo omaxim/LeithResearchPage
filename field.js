@@ -518,12 +518,15 @@ void main() {
     float seed = fract(sin(c * 12.9898 + r * 78.233) * 43758.5453);
     float u = cap > 0.5 ? 1.0 : (i + fract(uT * 0.16 + seed)) / ${TICKS}.0;
     float f = (1.0 - exp(-3.4 * u)) / (1.0 - exp(-3.4));
-    float H = (0.1 + 1.05 * pow(aP.z, 1.6)) * rise;
+    // at rest a tower is folded into one red dash; as it rises the dashes peel off that one and
+    // spread up the stack (g: 0 at rest, 1 fully up)
+    float g = smoothstep(0.2, 1.0, rise);
+    float H = (0.1 + 1.05 * pow(aP.z, 1.6)) * g;
     // drawn straight up the screen, as in a spike map: no perspective splay, the towers stand
     // parallel; their screen height still follows the 3D view
     vec2 q0 = p - vec2(0.0, length(proj(w + vec3(0.0, -H * f, 0.0)).xy - p3.xy));
     float base = (3.0 - depth * 1.5) * uLenK;
-    vA = (cap > 0.5 ? 0.95 : smoothstep(0.0, 0.06, u) * (1.0 - 0.3 * u)) * smoothstep(0.03, 0.25, rise) * uAlpha;
+    vA = (cap > 0.5 ? 0.95 : smoothstep(0.0, 0.06, u) * (1.0 - 0.3 * u) * smoothstep(0.0, 0.3, g)) * smoothstep(0.03, 0.25, rise) * uAlpha;
     if (vA < 0.01) { hide(); return; }
     vAcc = 1.0;
     // as the tower rises its asymptote line draws in to a round dot, like the dot of the i
@@ -722,7 +725,7 @@ function canvas2d(canvas) {
       if (z2 <= 0.2) continue;
       const rise = riseAt(x, px, py);
       if (rise < 0.05) continue;
-      const H = (0.1 + 1.05 * Math.pow(v, 1.6)) * rise;
+      const g = sm((rise - 0.2) / 0.8), H = (0.1 + 1.05 * Math.pow(v, 1.6)) * g;
       const depth = Math.min(1, Math.max(0, (z2 - s.fov + 1.8) / 3.6)), base = (3 - depth * 1.5) * s.lenK;
       for (let i = 0; i <= TICKS; i++) {
         const u = i === TICKS ? 1 : (i + ((s.t * 0.16 + (j * 0.618)) % 1)) / TICKS;
@@ -731,7 +734,7 @@ function canvas2d(canvas) {
         const dot = i === TICKS ? sm((rise - 0.45) / 0.5) : 0;
         const L = i === TICKS ? base * 1.1 * (1 - dot) : base * (0.42 - 0.2 * u);
         if (dot > 0.02) dots.push(qx, qy, s.lw * (1 + 2.4 * dot) * (1 + 1.3 * dot * (s.grow || 0)));
-        const a = (i === TICKS ? 0.85 : 1 - 0.45 * u) * Math.min(1, rise * 4);
+        const a = (i === TICKS ? 0.85 : (1 - 0.45 * u) * sm(g / 0.3)) * Math.min(1, rise * 4);
         buckets[LEVELS + Math.min(LEVELS - 1, Math.round(a * (LEVELS - 1)))].push(qx - L, qy, qx + L, qy);
       }
     }

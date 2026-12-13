@@ -39,8 +39,10 @@ img { max-width: 100%; display: block; }
 /* the section you are in: wine link with the logo's dot under it, gliding between links */
 .nav ul { position: relative; }
 .nav li a[aria-current] { color: var(--wine); }
-.nav .here { position: absolute; left: 0; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--wine); opacity: 0; transition: opacity .25s; pointer-events: none; }
-.nav .here.on { opacity: 1; }
+.nav .here { position: absolute; left: 0; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--wine); opacity: 0; scale: 0; translate: 0 -9px;
+  transition: opacity .2s, scale .6s cubic-bezier(.3, 1.9, .5, 1), translate .6s cubic-bezier(.3, 1.5, .5, 1); pointer-events: none; }
+/* arriving: the dot drops in from above and pops to size with a little bounce; leaving, it shrinks away */
+.nav .here.on { opacity: 1; scale: 1; translate: 0 0; }
 .logo { font-size: 21px; font-weight: 400; color: var(--ink); text-decoration: none; letter-spacing: -0.005em; white-space: nowrap; }
 .logo b { font-weight: 600; }
 .logo:hover { color: var(--ink); }
@@ -128,7 +130,7 @@ dialog .close:hover { color: var(--ink); }
   /* phone: Europe gets its own band above the heading, the text stays on clean paper. The band
      holds under the bar while the heading's paper slides up over it, so the towers rise in view */
   .top { overflow: visible; overflow: clip; }
-  #field { position: sticky; inset: auto; top: calc(56px + env(safe-area-inset-top)); display: block; height: min(80vw, 360px); margin: 8px 0 -16px;
+  #field { position: sticky; inset: auto; top: calc(56px + env(safe-area-inset-top)); display: block; height: min(100vw, 440px); margin: 8px 0 -16px;
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); }
   .hero { padding-top: 0; background: var(--paper); }
   /* the paper's top edge fades in, so the map sinks into it instead of being cut off */
