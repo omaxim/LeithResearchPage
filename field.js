@@ -384,7 +384,7 @@ function rig(canvas) {
     s.yaw += (baseYaw + s.yawT - s.yaw) * 0.05;
     // as the towers rise the camera drops a little towards the horizon, to show them side-on
     s.pitch += (basePitch - 0.08 * (s.rise - REST) + s.pitchT - s.pitch) * 0.05;
-    s.push += ((!still && now - s.lastMove < 1800 ? 1 : 0) - s.push) * 0.06;
+    { const pt = !still && now - s.lastMove < 1800 ? 1 : 0; s.push += (pt - s.push) * (pt > s.push ? 0.07 : 0.035); }
     // how much the dashes follow the pointer instead of the wave: eases in when a mouse shows up
     // (about a second, so they swing round to it), and back out once it stops or leaves
     const aimT = s.sx < -9000 || still ? 0 : s.touch ? s.push : now - s.lastMove < 4000 ? 1 : 0;
@@ -440,8 +440,11 @@ function rig(canvas) {
   const onTouch = e => {
     const p = e.touches[0];
     if (!p) return;
+    // a finger elsewhere on the page (the text below) lets the effect fade out where it was,
+    // rather than dropping it in one frame
+    const r = canvas.getBoundingClientRect();
+    if (p.clientY - r.top > s.h + 60) { if (s.touch) s.lastMove = 0; return; }
     s.touch = true; at(p.clientX, p.clientY);
-    if (s.my > s.h + 60) { s.mx = s.my = -9999; s.sx = s.sy = -9999; return; }
     s.kick && s.kick();
   };
   addEventListener("touchstart", onTouch, { passive: true });
@@ -547,7 +550,7 @@ void main() {
   float len = (3.0 - depth * 1.5) * (0.75 + min(hh, 1.2) * 0.9) * uLenK;
   vA = min(1.0, 0.1 + (1.0 - depth) * 0.25 + hh * 0.4) * uAlpha;
   // red near the pointer, fading in with the lens; the UK, Germany and Czechia redden as they rise
-  float lensRed = smoothstep(0.35, 0.9, k) * step(0.5, uLens);
+  float lensRed = smoothstep(0.35, 0.9, k) * clamp(uLens / (uR * 0.22), 0.0, 1.0);
   vAcc = clamp(max(lensRed, aP.w * rise * 0.7), 0.0, 1.0);
   vA = max(vA, lensRed * 0.75);
   vL = len * 0.5; vB = 1.0;
@@ -709,7 +712,7 @@ function canvas2d(canvas) {
       const len = (3 - depth * 1.5) * (0.75 + hh * 0.9) * s.lenK * 1.3;
       const a = Math.min(1, 0.1 + (1 - depth) * 0.25 + hh * 0.4) * s.alpha;
       const q = Math.min(LEVELS - 1, Math.round(a * (LEVELS - 1)));
-      buckets[(k > 0.8 || own > 0.5 ? LEVELS : 0) + q].push(px - ux * len * 0.5, py - uy * len * 0.5, px + ux * len * 0.5, py + uy * len * 0.5);
+      buckets[(k * s.push > 0.6 || own > 0.5 ? LEVELS : 0) + q].push(px - ux * len * 0.5, py - uy * len * 0.5, px + ux * len * 0.5, py + uy * len * 0.5);
     }
     // towers: a stack of short level dashes over each dense cell, closing on its asymptote
     const dots = [];
