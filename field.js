@@ -341,6 +341,26 @@ function cells(step) {
   }
   return out;
 }
+// Where the trails rise while scrolling: the densest cells inside the UK, Germany and Czechia,
+// thinned so that the strongest site wins each area: no two within 10 cells (140 km) east-west,
+// or 17 north-south, where their curves would rise over each other. x, z, height per trail
+// head; 20 in all.
+let HEADS;
+function heads() {
+  if (HEADS) return HEADS;
+  const cand = [];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    const ch = GRID[r][c];
+    if (ch === ".") continue;
+    const v = parseInt(ch, 36) / 35;
+    if (v >= 0.45 && home(c, r)) cand.push([v, c, r]);
+  }
+  cand.sort((a, b) => b[0] - a[0] || a[2] - b[2] || a[1] - b[1]);
+  const keep = [];
+  for (const p of cand) if (keep.every(q => (q[1] - p[1]) ** 2 + (0.6 * (q[2] - p[2])) ** 2 >= 100)) keep.push(p);
+  return (HEADS = keep.map(([v, c, r]) => [(c / (C - 1)) * 3 - 1.5, ((R - 1 - r) / (R - 1) - 0.5) * D, v]));
+}
+const SEG = 10;   // dashes per trail
 
 // Camera and layout shared by both renderers. Returns the per-frame state.
 function rig(canvas) {
@@ -416,13 +436,14 @@ function loop(canvas, s, size, draw) {
 
 const VS = `
 precision highp float;
-attribute vec4 aP;       // x, z, height, 1 inside the UK, Germany or Czechia
+attribute vec4 aP;       // x, z, height, then 0/1 (inside the UK, Germany or Czechia) for a
+                         // field dash, or 2 + i for dash i of a trail
 attribute vec2 aCorner;  // corner of the dash quad: along (-1/1), across (-1/1)
 uniform float uT, uLens, uR, uAlpha, uHasMouse, uScale, uHW, uFov, uLenK, uFlow, uFront;
 uniform vec2 uRes, uMouse, uO;
 uniform vec4 uCam;       // cos yaw, sin yaw, cos pitch, sin pitch
 varying vec2 vLocal;
-varying float vL, vA, vAcc, vB, vF;
+varying float vL, vA, vAcc, vB;
 
 vec3 proj(vec3 w) {
   float x1 = w.x * uCam.x - w.z * uCam.y, z1 = w.x * uCam.y + w.z * uCam.x;
@@ -438,13 +459,8 @@ void main() {
   float f = mod(uFront, 4.4) - 2.2, band = exp(-pow((aP.y - f) * 2.2, 2.0));
   float lift = uFlow * band * (0.12 + aP.z * 0.5);
   hh += lift;
-  // while scrolling, the industrial sites of the UK, Germany and Czechia shoot thin curved lines
-  // into the sky: each grows from its site, bends from a slant into the vertical like an
-  // asymptote, tapers to a hairline, fades, and starts again on its own cycle
-  float ph = fract(uT * 0.35 + fract(sin(c * 12.9898 + r * 78.233) * 43758.5453));
-  float site = step(0.5, aP.w) * smoothstep(0.42, 0.8, aP.z);
-  float grow = uFlow * site * (1.0 - pow(1.0 - ph, 3.0));
-  vF = step(0.02, grow);
+  float trail = step(1.5, aP.w);
+  if (trail > 0.5 && uFlow < 0.03) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec3 w = vec3(aP.x, -hh * 0.45, aP.y);
   vec3 p3 = proj(w);
   if (p3.z <= 0.2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -459,15 +475,30 @@ void main() {
   float depth = clamp((p3.z - uFov + 1.8) / 3.6, 0.0, 1.0);
   // the world's vertical on screen, so the lines lean with the 3D view
   vec2 up = proj(w + vec3(0.0, -0.05, 0.0)).xy - p3.xy; up /= max(length(up), 1e-4);
-  if (vF > 0.5) {
-    float L = grow * (40.0 + aP.z * 90.0) * (1.25 - depth * 0.6) * uLenK;
-    vL = L; vB = L * 0.42;
-    vA = (1.0 - smoothstep(0.65, 1.0, ph)) * uAlpha;
+  if (trail > 0.5) {
+    // while scrolling, the densest sites of the UK, Germany and Czechia plot a dashed curve into
+    // the sky: it leaves the site at a slant and bends into the vertical, x = B (1 - e^(-y / Y)),
+    // like a curve closing on its asymptote. Its dashes travel up it, shorter, thinner and further
+    // apart as they climb, and fade out at the top; the curve grows with the scroll energy and
+    // sinks back into its site as the energy fades.
+    float seed = fract(sin(c * 12.9898 + r * 78.233) * 43758.5453);
+    float reveal = 1.15 * smoothstep(0.03, 0.55, uFlow);
+    float u = (aP.w - 2.0 + fract(uT * 0.5 + seed)) / ${SEG}.0;
+    float H = (48.0 + aP.z * 70.0) * (1.2 - depth * 0.5) * uLenK * (0.75 + 0.25 * min(reveal, 1.0));
+    float y = H * u * (0.45 + 0.55 * u);
+    float B = H * (0.16 + 0.06 * seed), Y = H * 0.1, e = exp(-y / Y);
+    // the asymptote: the world's vertical, pulled most of the way to the screen's, so that the
+    // perspective does not splay the curves apart
+    vec2 v = normalize(mix(up, vec2(0.0, -1.0), 0.65)), side = vec2(-v.y, v.x);
+    vec2 t = normalize(v + side * (B / Y * e));
+    vec2 ctr = p + v * y + side * B * (1.0 - e);
+    vA = smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.5, 1.0, u)) * (1.0 - smoothstep(reveal - 0.18, reveal, u)) * uAlpha;
     vAcc = 1.0;
-    vec2 n = vec2(-up.y, up.x);
-    vec2 off = vec2(mix(-uHW * 2.0, L + uHW * 2.0, aCorner.x * 0.5 + 0.5), mix(-uHW * 2.5, vB + uHW * 2.5, aCorner.y * 0.5 + 0.5));
+    vB = mix(1.3, 0.5, u);
+    vL = mix(2.0, 0.5, u) * uLenK;
+    vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW * 1.3);
     vLocal = off;
-    vec2 q = p + up * off.x + n * off.y;
+    vec2 q = ctr + t * off.x + vec2(-t.y, t.x) * off.y;
     gl_Position = vec4(q.x / uRes.x * 2.0 - 1.0, 1.0 - q.y / uRes.y * 2.0, 0.0, 1.0);
     return;
   }
@@ -481,7 +512,7 @@ void main() {
   // red near the pointer, fading in with the lens; a faint blush where the scroll wave passes
   vAcc = clamp(max(smoothstep(0.35, 0.9, k) * step(0.5, uLens), lift * 1.2), 0.0, 1.0);
   vA = max(min(1.0, vA + lift * 0.4), vAcc * 0.8);
-  vL = len * 0.5; vB = 0.0;
+  vL = len * 0.5; vB = 1.0;
   vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW);
   vLocal = off;
   vec2 q = p + u * off.x + n * off.y;
@@ -493,22 +524,12 @@ precision mediump float;
 uniform float uDpr, uW;
 uniform vec3 uInk, uAcc;
 varying vec2 vLocal;
-varying float vL, vA, vAcc, vB, vF;
+varying float vL, vA, vAcc, vB;
 void main() {
-  float cov;
-  if (vF > 0.5) {
-    // curved line s(t) = b (1 - t)^3: slanted at the site, straight up at the top; width tapers
-    float t = clamp(vLocal.x / max(vL, 1e-3), 0.0, 1.0);
-    float s = vB * pow(1.0 - t, 3.0), ds = -3.0 * vB * pow(1.0 - t, 2.0) / max(vL, 1e-3);
-    float dist = abs(vLocal.y - s) / sqrt(1.0 + ds * ds);
-    float w = uW * mix(1.7, 0.2, t);
-    float ends = smoothstep(-1.0, 0.5, vLocal.x) * (1.0 - smoothstep(vL - 1.0, vL + 0.5, vLocal.x));
-    cov = clamp((w - dist) * uDpr + 0.5, 0.0, 1.0) * vA * ends * mix(1.0, 0.35, t);
-  } else {
-    // dash with round caps and an antialiased edge; width in CSS px, so it is not tripled at dpr 3
-    float d = length(vec2(max(abs(vLocal.x) - vL, 0.0), vLocal.y));
-    cov = clamp((uW - d) * uDpr + 0.5, 0.0, 1.0) * vA;
-  }
+  // dash with round caps and an antialiased edge; width in CSS px (times vB, which tapers the
+  // trail dashes), so it is not tripled at dpr 3
+  float d = length(vec2(max(abs(vLocal.x) - vL, 0.0), vLocal.y));
+  float cov = clamp((uW * vB - d) * uDpr + 0.5, 0.0, 1.0) * vA;
   if (cov <= 0.002) discard;
   gl_FragColor = vec4(mix(uInk, uAcc, vAcc) * cov, cov);
 }`;
@@ -531,13 +552,16 @@ function webgl(canvas) {
   const U = {};
   for (const n of ["uFlow", "uFront", "uT", "uLens", "uR", "uAlpha", "uHasMouse", "uScale", "uHW", "uFov", "uLenK", "uRes", "uMouse", "uO", "uCam", "uInk", "uAcc", "uDpr", "uW"])
     U[n] = gl.getUniformLocation(prog, n);
-  // one static buffer: 6 vertices (two triangles) per dash, each with the cell and its corner.
+  // one static buffer: 6 vertices (two triangles) per dash, each with the cell and its corner,
+  // the field's dashes first and then the trails' (SEG per trail head, placed by the shader).
   // Rebuilt only when the screen size changes the cell spacing.
   const buf = gl.createBuffer(), corners = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1];
   const aP = gl.getAttribLocation(prog, "aP"), aC = gl.getAttribLocation(prog, "aCorner");
   let n = 0, built = 0;
   const build = stride => {
-    const pts = cells(stride), data = new Float32Array(pts.length / 4 * 6 * 6);
+    const pts = cells(stride);
+    for (const [x, z, v] of heads()) for (let i = 0; i < SEG; i++) pts.push(x, z, v, 2 + i);
+    const data = new Float32Array(pts.length / 4 * 6 * 6);
     n = pts.length / 4; built = stride;
     let k = 0;
     for (let i = 0; i < n; i++) for (let v = 0; v < 6; v++) {
