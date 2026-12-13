@@ -39,7 +39,7 @@ img { max-width: 100%; display: block; }
 /* the section you are in: wine link with the logo's dot under it, gliding between links */
 .nav ul { position: relative; }
 .nav li a[aria-current] { color: var(--wine); }
-.nav .here { position: absolute; left: 0; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--wine); opacity: 0; transform: translateX(var(--x, 0)); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1), opacity .25s; pointer-events: none; }
+.nav .here { position: absolute; left: 0; bottom: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--wine); opacity: 0; transition: opacity .25s; pointer-events: none; }
 .nav .here.on { opacity: 1; }
 .logo { font-size: 21px; font-weight: 400; color: var(--ink); text-decoration: none; letter-spacing: -0.005em; white-space: nowrap; }
 .logo b { font-weight: 600; }
