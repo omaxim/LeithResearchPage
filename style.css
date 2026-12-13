@@ -16,6 +16,7 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
+  .reveal { animation: none; }
   .nav .here, .nav { transition: none; } html { scroll-behavior: auto; } }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
 a { color: var(--wine); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--wine) 35%, transparent); text-underline-offset: 3px; transition: color .12s, text-decoration-color .12s; }
@@ -70,6 +71,18 @@ main > .section:first-child { padding-top: 24px; }
 .shot:hover { border-color: var(--muted); }
 .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; }
 .shot img[src$="epc-map.jpg"] { object-position: center; }
+/* okra: a street photo with what the vision model sees in it, split by a line that sweeps on its
+   own and follows the pointer */
+@property --x { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+.reveal-wrap { margin: 0; align-self: start; }
+.reveal-wrap figcaption { color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 8px; }
+.reveal { position: relative; overflow: hidden; cursor: pointer; aspect-ratio: 1056 / 575; animation: lr-sweep 7s ease-in-out infinite alternate; }
+.reveal img { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
+.reveal .seen { clip-path: inset(0 0 0 var(--x)); }
+.reveal .edge { position: absolute; top: 0; bottom: 0; left: var(--x); width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+.reveal .edge::after { content: ""; position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--wine); box-shadow: 0 0 0 3px #fff; }
+.reveal.live { animation: none; }
+@keyframes lr-sweep { from { --x: 18%; } to { --x: 82%; } }
 button.link { font: inherit; color: var(--wine); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--wine) 35%, transparent); text-underline-offset: 3px; transition: color .12s; }
 button.link:hover { color: var(--wine-2); text-decoration-color: currentColor; }
 

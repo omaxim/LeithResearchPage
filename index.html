@@ -13,7 +13,7 @@
   <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="favicon-16.png" type="image/png" sizes="16x16">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body id="top">
 
@@ -40,7 +40,14 @@
   <h2>Work</h2>
 
   <article class="project">
-    <button class="shot" type="button" data-img="img/work/epc-map.jpg"><img src="img/work/epc-map.jpg" alt="Map of the Czech Republic with each municipality coloured by the estimated energy use of its buildings"></button>
+    <figure class="reveal-wrap">
+      <a class="shot reveal" href="https://okra.green/" aria-label="Open okra.green">
+        <img src="img/work/facade-photo.jpg" alt="Street photo of apartment buildings in Ljubljana" width="1056" height="575">
+        <img class="seen" src="img/work/facade-dino.jpg" alt="" aria-hidden="true" width="1056" height="575">
+        <span class="edge" aria-hidden="true"></span>
+      </a>
+      <figcaption>What the model sees in a street photo: windows, wall, roof edge and trees, each its own colour. Photo: Ljubljana, Mapillary contributors, CC BY-SA 4.0.</figcaption>
+    </figure>
     <div>
       <h3>An energy-efficiency estimate for every building in the Czech Republic</h3>
       <p class="meta"><a href="https://okra.green/">okra.green</a></p>
@@ -145,6 +152,7 @@
 <script src="logo.js?v=1"></script>
 <script src="field.js?v=10"></script>
 <script src="nav.js?v=1"></script>
+<script src="reveal.js?v=1"></script>
 <script src="charts.js?v=8"></script>
 </body>
 </html>
