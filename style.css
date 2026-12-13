@@ -127,7 +127,7 @@ dialog .close:hover { color: var(--ink); }
   .lede { max-width: none; }
   /* phone: Europe gets its own band above the heading, the text stays on clean paper. The band
      holds under the bar while the heading's paper slides up over it, so the towers rise in view */
-  .top { overflow: visible; }
+  .top { overflow: visible; overflow: clip; }
   #field { position: sticky; inset: auto; top: calc(56px + env(safe-area-inset-top)); display: block; height: min(80vw, 360px); margin: 8px 0 -16px;
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); }
   .hero { padding-top: 0; background: var(--paper); }

@@ -400,6 +400,8 @@ function rig(canvas) {
     const scroll = REST + (1 - REST) * sm(y / s.span);
     const target = still ? 1 : Math.max(intro, scroll);
     s.rise = still ? 1 : s.rise + (target - s.rise) * 0.1;
+    // the dots on the tower tops keep swelling as the page scrolls on, past the full rise
+    s.grow = (s.grow || 0) + ((still ? 0.5 : sm(y / (s.span * 1.6))) - (s.grow || 0)) * 0.1;
     s.busy = !still && (t < 5.2 || Math.abs(target - s.rise) > 0.002);
   };
   s.layout = () => {
@@ -468,7 +470,7 @@ precision highp float;
 attribute vec4 aP;       // x, z, height, then 0/1 (inside the UK, Germany or Czechia) for a
                          // field dash, or 2 + i for dash i of a tower (2 + TICKS: its asymptote)
 attribute vec2 aCorner;  // corner of the dash quad: along (-1/1), across (-1/1)
-uniform float uT, uLens, uR, uAlpha, uHasMouse, uNear, uScale, uHW, uFov, uLenK, uRise;
+uniform float uT, uLens, uR, uAlpha, uHasMouse, uNear, uScale, uHW, uFov, uLenK, uRise, uGrow;
 uniform vec2 uRes, uMouse, uO;
 uniform vec4 uCam;       // cos yaw, sin yaw, cos pitch, sin pitch
 varying vec2 vLocal;
@@ -524,7 +526,7 @@ void main() {
     // as the tower rises its asymptote line draws in to a round dot, like the dot of the i
     float dot = smoothstep(0.45, 0.95, rise);
     vL = cap > 0.5 ? base * 1.1 * (1.0 - dot) : base * mix(0.42, 0.22, u);
-    vB = cap > 0.5 ? mix(1.0, 2.3, dot) : mix(1.15, 0.8, u);
+    vB = cap > 0.5 ? mix(1.0, 3.4, dot) * (1.0 + 1.3 * dot * uGrow) : mix(1.15, 0.8, u);
     vec2 off = vec2(aCorner.x * (vL + uHW * vB), aCorner.y * uHW * vB * 1.25);
     vLocal = off;
     emit(q0 + off);  // level dashes
@@ -589,7 +591,7 @@ function webgl(canvas) {
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error("link");
     } catch (e) { return false; }
     gl.useProgram(prog);
-    for (const n of ["uRise", "uNear", "uT", "uLens", "uR", "uAlpha", "uHasMouse", "uScale", "uHW", "uFov", "uLenK", "uRes", "uMouse", "uO", "uCam", "uInk", "uAcc", "uDpr", "uW"])
+    for (const n of ["uGrow", "uRise", "uNear", "uT", "uLens", "uR", "uAlpha", "uHasMouse", "uScale", "uHW", "uFov", "uLenK", "uRes", "uMouse", "uO", "uCam", "uInk", "uAcc", "uDpr", "uW"])
       U[n] = gl.getUniformLocation(prog, n);
     buf = gl.createBuffer();
     aP = gl.getAttribLocation(prog, "aP"); aC = gl.getAttribLocation(prog, "aCorner");
@@ -640,7 +642,7 @@ function webgl(canvas) {
     gl.uniform2f(U.uRes, s.w, s.h); gl.uniform2f(U.uMouse, s.sx, s.sy); gl.uniform2f(U.uO, s.ox, s.oy);
     gl.uniform4f(U.uCam, Math.cos(s.yaw), Math.sin(s.yaw), Math.cos(s.pitch), Math.sin(s.pitch));
     gl.uniform3fv(U.uInk, ink); gl.uniform3fv(U.uAcc, acc);
-    gl.uniform1f(U.uRise, s.rise);
+    gl.uniform1f(U.uRise, s.rise); gl.uniform1f(U.uGrow, s.grow || 0);
     gl.drawArrays(gl.TRIANGLES, 0, n * 6);
   };
   canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; });
@@ -725,7 +727,7 @@ function canvas2d(canvas) {
         const hy = proj(x, y - H * f, z), qx = px, qy = py - Math.hypot(hy[0] - px, hy[1] - py);
         const dot = i === TICKS ? sm((rise - 0.45) / 0.5) : 0;
         const L = i === TICKS ? base * 1.1 * (1 - dot) : base * (0.42 - 0.2 * u);
-        if (dot > 0.02) dots.push(qx, qy, s.lw * (1 + 1.3 * dot));
+        if (dot > 0.02) dots.push(qx, qy, s.lw * (1 + 2.4 * dot) * (1 + 1.3 * dot * (s.grow || 0)));
         const a = (i === TICKS ? 0.85 : 1 - 0.45 * u) * Math.min(1, rise * 4);
         buckets[LEVELS + Math.min(LEVELS - 1, Math.round(a * (LEVELS - 1)))].push(qx - L, qy, qx + L, qy);
       }
