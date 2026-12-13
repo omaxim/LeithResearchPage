@@ -1,5 +1,6 @@
 // The logo's dot: a ping on load, a jump on hover/focus/tap, a split into the hero field's dashes
-// when the reader comes back to the top, and one pulse after arriving at a section from the nav.
+// when the reader comes back to the top, one pulse after arriving at a section from the nav, and
+// every 7-11 s the next of pulse, jump, split, ping so the dot keeps changing what it does.
 // All motion is CSS; this only adds and removes classes. Nothing runs under prefers-reduced-motion.
 (() => {
   const logo = document.querySelector('.logo'), dot = logo && logo.querySelector('.dot');
@@ -13,8 +14,15 @@
     clearTimeout(timers[c]); timers[c] = setTimeout(() => logo.classList.remove(c), ms);
   };
 
-  // page load: map ping
+  // page load: map ping; then, while the page is open, the dot plays its animations in turn
   play('ping', 1400);
+  const ORDER = [['pulse', 800], ['jump', 600], ['split', 1500], ['ping', 1400]];
+  let next = 0;
+  const cycle = () => {
+    if (!document.hidden) { const [c, ms] = ORDER[next++ % ORDER.length]; play(c, ms); }
+    setTimeout(cycle, 7000 + Math.random() * 4000);
+  };
+  setTimeout(cycle, 6000);
 
   // touch: a tap plays the jump first, then goes to the top
   let touch = false;
