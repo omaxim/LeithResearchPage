@@ -521,9 +521,11 @@ void main() {
     vA = (cap > 0.5 ? 0.95 : smoothstep(0.0, 0.06, u) * (1.0 - 0.3 * u)) * smoothstep(0.03, 0.25, rise) * uAlpha;
     if (vA < 0.01) { hide(); return; }
     vAcc = 1.0;
-    vL = cap > 0.5 ? base * 1.1 : base * mix(0.42, 0.22, u);
-    vB = cap > 0.5 ? 1.0 : mix(1.15, 0.8, u);
-    vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW * 1.25);
+    // as the tower rises its asymptote line draws in to a round dot, like the dot of the i
+    float dot = smoothstep(0.45, 0.95, rise);
+    vL = cap > 0.5 ? base * 1.1 * (1.0 - dot) : base * mix(0.42, 0.22, u);
+    vB = cap > 0.5 ? mix(1.0, 2.3, dot) : mix(1.15, 0.8, u);
+    vec2 off = vec2(aCorner.x * (vL + uHW * vB), aCorner.y * uHW * vB * 1.25);
     vLocal = off;
     emit(q0 + off);  // level dashes
     return;
@@ -708,6 +710,7 @@ function canvas2d(canvas) {
       buckets[(k > 0.8 || own > 0.5 ? LEVELS : 0) + q].push(px - ux * len * 0.5, py - uy * len * 0.5, px + ux * len * 0.5, py + uy * len * 0.5);
     }
     // towers: a stack of short level dashes over each dense cell, closing on its asymptote
+    const dots = [];
     for (let j = 0; j < tw.length; j += 3) {
       const x = tw[j], z = tw[j + 1], v = tw[j + 2], y = -height(x, z, v) * 0.45;
       const [px, py, z2] = proj(x, y, z);
@@ -720,7 +723,9 @@ function canvas2d(canvas) {
         const u = i === TICKS ? 1 : (i + ((s.t * 0.16 + (j * 0.618)) % 1)) / TICKS;
         const f = (1 - Math.exp(-3.4 * u)) / (1 - Math.exp(-3.4));
         const hy = proj(x, y - H * f, z), qx = px, qy = py - Math.hypot(hy[0] - px, hy[1] - py);
-        const L = i === TICKS ? base * 1.1 : base * (0.42 - 0.2 * u);
+        const dot = i === TICKS ? sm((rise - 0.45) / 0.5) : 0;
+        const L = i === TICKS ? base * 1.1 * (1 - dot) : base * (0.42 - 0.2 * u);
+        if (dot > 0.02) dots.push(qx, qy, s.lw * (1 + 1.3 * dot));
         const a = (i === TICKS ? 0.85 : 1 - 0.45 * u) * Math.min(1, rise * 4);
         buckets[LEVELS + Math.min(LEVELS - 1, Math.round(a * (LEVELS - 1)))].push(qx - L, qy, qx + L, qy);
       }
@@ -735,6 +740,11 @@ function canvas2d(canvas) {
       ctx.beginPath();
       for (let i = 0; i < bk.length; i += 4) { ctx.moveTo(bk[i], bk[i + 1]); ctx.lineTo(bk[i + 2], bk[i + 3]); }
       ctx.stroke();
+    }    if (dots.length) {
+      ctx.fillStyle = "rgb(" + acc[0] + "," + acc[1] + "," + acc[2] + ")";
+      ctx.beginPath();
+      for (let i = 0; i < dots.length; i += 3) { ctx.moveTo(dots[i] + dots[i + 2], dots[i + 1]); ctx.arc(dots[i], dots[i + 1], dots[i + 2], 0, 6.2832); }
+      ctx.fill();
     }
   };
   loop(canvas, s, size, draw);

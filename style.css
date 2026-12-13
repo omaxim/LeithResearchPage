@@ -131,6 +131,8 @@ dialog .close:hover { color: var(--ink); }
   #field { position: sticky; inset: auto; top: calc(56px + env(safe-area-inset-top)); display: block; height: min(80vw, 360px); margin: 8px 0 -16px;
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 80%, transparent); }
   .hero { padding-top: 0; background: var(--paper); }
+  /* the paper's top edge fades in, so the map sinks into it instead of being cut off */
+  .hero::before { content: ""; position: absolute; left: 0; right: 0; top: -56px; height: 56px; background: linear-gradient(to bottom, color-mix(in srgb, var(--paper) 0%, transparent), var(--paper) 85%); pointer-events: none; }
   main > .section:first-child { padding-top: 8px; }
   .section { padding-top: 40px; padding-bottom: 40px; }
   .project { grid-template-columns: 1fr; gap: 16px; padding: 24px 0; }
