@@ -375,7 +375,7 @@ const TICKS = 16;  // dashes per tower, plus one for its asymptote
 function rig(canvas) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const s = { calm, w: 0, h: 0, dpr: 1, sx: -9999, sy: -9999, mx: -9999, my: -9999, push: 0, lastMove: 0,
-    touch: false, yawT: 0, pitchT: 0, yaw: -0.1, pitch: 0.95, t0: performance.now(), rise: 0 };
+    touch: false, aim: 0, yawT: 0, pitchT: 0, yaw: -0.1, pitch: 0.95, t0: performance.now(), rise: 0 };
   const REST = 0.28;  // also in the shader and riseAt(): every tower stands at least this high at rest
   s.frame = now => {
     const t = (now - s.t0) / 1000, still = calm.matches;
@@ -385,6 +385,10 @@ function rig(canvas) {
     // as the towers rise the camera drops a little towards the horizon, to show them side-on
     s.pitch += (basePitch - 0.08 * (s.rise - REST) + s.pitchT - s.pitch) * 0.05;
     s.push += ((!still && now - s.lastMove < 1800 ? 1 : 0) - s.push) * 0.06;
+    // how much the dashes follow the pointer instead of the wave: eases in when a mouse shows up
+    // (about a second, so they swing round to it), and back out once it stops or leaves
+    const aimT = s.sx < -9000 || still ? 0 : s.touch ? s.push : now - s.lastMove < 4000 ? 1 : 0;
+    s.aim += (aimT - s.aim) * (aimT > s.aim ? 0.06 : 0.025);
     if (s.mx > -9000) { if (s.sx < -9000) { s.sx = s.mx; s.sy = s.my; } s.sx += (s.mx - s.sx) * 0.12; s.sy += (s.my - s.sy) * 0.12; }
     s.t = still ? 0 : t;
     s.still = still;
@@ -428,6 +432,7 @@ function rig(canvas) {
     s.pitchT = (Math.min(1.5, Math.max(-0.5, s.my / r.height)) - 0.5) * 0.1;
     s.kick && s.kick();
   }, { passive: true });
+  document.addEventListener("mouseout", e => { if (!e.relatedTarget) s.lastMove = 0; });
   // touch: a finger on or near the field parts it and raises the towers under it; touchmove
   // keeps firing (passive) while the page pans, so this works mid-scroll too
   const onTouch = e => {
@@ -523,8 +528,17 @@ void main() {
     emit(q0 + off);  // level dashes
     return;
   }
-  // direction: at the pointer; without one, along the map's east-west axis
-  vec2 u = normalize(mix(east, dv / d, uHasMouse));
+  // direction: without a pointer, a wave turns the field in step: two slow swells cross the
+  // map and each dash swings with them, so the rotation travels through it in bands. When a
+  // pointer arrives the dashes turn the short way round to face it (uHasMouse eases 0 to 1)
+  // and swing back into the wave when it goes
+  float ph = (p0.x * 0.8 + p0.y * 0.5) / uRes.x * 5.6 - uT * 0.75;
+  float ph2 = (p0.y - p0.x * 0.35) / uRes.x * 3.8 - uT * 0.42 + 1.7;
+  float a0 = atan(east.y, east.x) + 1.25 * sin(ph) + 0.45 * sin(ph2);
+  float a1 = atan(dv.y, dv.x);
+  float da = mod(a1 - a0 + 3.14159265, 6.2831853) - 3.14159265;
+  float an = a0 + da * uHasMouse;
+  vec2 u = vec2(cos(an), sin(an));
   vec2 n = vec2(-u.y, u.x);
   float len = (3.0 - depth * 1.5) * (0.75 + min(hh, 1.2) * 0.9) * uLenK;
   vA = min(1.0, 0.1 + (1.0 - depth) * 0.25 + hh * 0.4) * uAlpha;
@@ -616,7 +630,7 @@ function webgl(canvas) {
   const draw = () => {
     if (lost) return;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const has = s.sx > -9000 ? (s.touch ? s.push : 1) : 0;
+    const has = s.aim;
     gl.uniform1f(U.uT, s.t); gl.uniform1f(U.uLens, s.lens); gl.uniform1f(U.uR, s.R0);
     gl.uniform1f(U.uAlpha, s.alpha); gl.uniform1f(U.uHasMouse, has); gl.uniform1f(U.uNear, s.sx > -9000 ? s.push : 0);
     gl.uniform1f(U.uScale, s.scale); gl.uniform1f(U.uFov, s.fov); gl.uniform1f(U.uLenK, s.lenK);
@@ -673,6 +687,7 @@ function canvas2d(canvas) {
       const y = -hh * 0.45;
       let [px, py, z2] = proj(x, y, z);
       if (z2 <= 0.2) continue;
+      const px0 = px, py0 = py;
       const own = pts[i + 3] && pts[i + 2] > 0.1 ? riseAt(x, px, py) : 0;
       let dx = s.sx - px, dy = s.sy - py, d = Math.hypot(dx, dy) || 1, k = 0;
       if (s.lens > 0.5 && d < s.R0) {
@@ -681,8 +696,11 @@ function canvas2d(canvas) {
         dx = s.sx - px; dy = s.sy - py; d = Math.hypot(dx, dy) || 1;
       }
       if (px < -6 || px > s.w + 6 || py < -6 || py > s.h + 6) continue;
-      let ux = dx / d, uy = dy / d;
-      if (s.sx < -9000 || s.touch) { const e = proj(x + 0.02, y, z), el = Math.hypot(e[0] - px, e[1] - py) || 1; ux = (e[0] - px) / el; uy = (e[1] - py) / el; }
+      const e = proj(x + 0.02, y, z);
+      const ph = (px0 * 0.8 + py0 * 0.5) / s.w * 5.6 - s.t * 0.75, ph2 = (py0 - px0 * 0.35) / s.w * 3.8 - s.t * 0.42 + 1.7;
+      const a0 = Math.atan2(e[1] - py, e[0] - px) + 1.25 * Math.sin(ph) + 0.45 * Math.sin(ph2);
+      let da = Math.atan2(dy, dx) - a0; da = ((da + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      const an = a0 + da * s.aim, ux = Math.cos(an), uy = Math.sin(an);
       const depth = Math.min(1, Math.max(0, (z2 - s.fov + 1.8) / 3.6));
       const len = (3 - depth * 1.5) * (0.75 + hh * 0.9) * s.lenK * 1.3;
       const a = Math.min(1, 0.1 + (1 - depth) * 0.25 + hh * 0.4) * s.alpha;
