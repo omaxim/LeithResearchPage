@@ -63,7 +63,11 @@ function openChart(key) {
   document.getElementById('chart-title').textContent = c.title;
   document.getElementById('chart-note').textContent = c.note;
   if (chart) chart.destroy();
-  chart = new Chart(document.getElementById('chart'), c.config(DATA[key]));
+  const cfg = c.config(DATA[key]);
+  cfg.options.maintainAspectRatio = false;
+  // on a phone a long legend would squeeze the plot to nothing; hover and tap still show each group
+  if (innerWidth < 600 && cfg.data.datasets.length > 8) cfg.options.plugins.legend.display = false;
+  chart = new Chart(document.getElementById('chart'), cfg);
   dlg.showModal();
 }
 document.querySelectorAll('[data-chart], [data-img]').forEach(el => {
