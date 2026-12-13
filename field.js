@@ -129,7 +129,7 @@ function field(canvas) {
     if (mx > -9000) { if (sx < -9000) { sx = mx; sy = my; } sx += (mx - sx) * 0.12; sy += (my - sy) * 0.12; }
     const fov = 3.2;
     const scale = narrow ? w * 0.84 : Math.min(w * 0.45, h * 1.2);
-    const ox = narrow ? w * 0.5 : w * 0.76, oy = narrow ? h * 0.71 : h * 0.5;
+    const ox = narrow ? w * 0.5 : w * 0.76, oy = narrow ? h * 0.77 : h * 0.5;
     const R0 = Math.max(110, Math.min(w, h) * 0.3), lens = R0 * 0.22 * push;
     const proj = (x, y, z) => {
       const x1 = x * cy - z * sy0, z1 = x * sy0 + z * cy;

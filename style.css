@@ -100,7 +100,9 @@ dialog .close:hover { color: var(--ink); }
   .nav { padding: 12px var(--pad); }
   .nav ul { gap: 16px; }
   .logo { font-size: 17px; }
-  .hero { padding: 40px var(--pad) 230px; }
+  .hero { padding: 40px var(--pad) 220px; }
+  #field { -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+  main > .section:first-child { padding-top: 8px; }
   .project { grid-template-columns: 1fr; gap: 16px; padding: 24px 0; }
   .project-text > div:first-child { display: none; }
   .repos, .repos tbody, .repos tr, .repos td { display: block; }
