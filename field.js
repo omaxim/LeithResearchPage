@@ -328,7 +328,7 @@ function cells(step) {
 function rig(canvas) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const s = { calm, w: 0, h: 0, dpr: 1, sx: -9999, sy: -9999, mx: -9999, my: -9999, push: 0, lastMove: 0,
-    yawT: 0, pitchT: 0, yaw: -0.1, pitch: 0.95, t0: performance.now() };
+    yawT: 0, pitchT: 0, yaw: -0.1, pitch: 0.95, t0: performance.now(), flow: 0, flowT: 0, front: 0 };
   s.frame = now => {
     const t = (now - s.t0) / 1000, still = calm.matches;
     const baseYaw = still ? -0.1 : -0.1 + 0.1 * Math.sin(t * 0.09);
@@ -340,6 +340,9 @@ function rig(canvas) {
     s.t = still ? 0 : t;
     s.still = still;
     s.lens = s.R0 * 0.22 * s.push;
+    // scrolling: energy rises with scroll speed and fades out on its own
+    s.flowT *= 0.94;
+    s.flow += ((still ? 0 : s.flowT) - s.flow) * 0.12;
   };
   s.layout = () => {
     const narrow = s.w < 760;
@@ -365,6 +368,15 @@ function rig(canvas) {
     s.pitchT = (Math.min(1.5, Math.max(-0.5, s.my / r.height)) - 0.5) * 0.1;
     s.kick && s.kick();
   }, { passive: true });
+  // scrolling sends a wave north across the map: the dashes lift and redden, the densest
+  // industrial sites stick out as red pins (on phones this is the only interaction)
+  let lastY = scrollY;
+  addEventListener("scroll", () => {
+    const dy = scrollY - lastY; lastY = scrollY;
+    s.flowT = Math.min(1, s.flowT + Math.abs(dy) * 0.006);
+    s.front += dy * 0.0035;
+    s.kick && s.kick();
+  }, { passive: true });
   return s;
 }
 
@@ -372,7 +384,7 @@ function loop(canvas, s, size, draw) {
   let raf = 0, visible = true;
   const tick = now => {
     s.frame(now); draw();
-    if (!s.still && visible && !document.hidden) raf = requestAnimationFrame(tick); else raf = 0;
+    if ((!s.still || s.flow > 0.01) && visible && !document.hidden) raf = requestAnimationFrame(tick); else raf = 0;
   };
   s.kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
   new ResizeObserver(() => { size(); s.kick(); }).observe(canvas);
@@ -388,7 +400,7 @@ const VS = `
 precision highp float;
 attribute vec3 aP;       // x, z, height
 attribute vec2 aCorner;  // corner of the dash quad: along (-1/1), across (-1/1)
-uniform float uT, uLens, uR, uAlpha, uHasMouse, uScale, uHW, uFov, uLenK;
+uniform float uT, uLens, uR, uAlpha, uHasMouse, uScale, uHW, uFov, uLenK, uFlow, uFront;
 uniform vec2 uRes, uMouse, uO;
 uniform vec4 uCam;       // cos yaw, sin yaw, cos pitch, sin pitch
 varying vec2 vLocal;
@@ -404,6 +416,11 @@ void main() {
   float c = (aP.x + 1.5) * 81.0, r = aP.y * 81.0;
   // the mapped value, breathing slowly, with a gentle swell running west to east
   float hh = aP.z * (1.0 + 0.16 * sin(uT * 0.5 + c * 0.05 + r * 0.07)) + 0.03 * sin(c * 0.06 - uT * 0.6);
+  // scroll wave: a band running north; inside it the field lifts, dense cells lift most
+  float f = mod(uFront, 4.4) - 2.2, band = exp(-pow((aP.y - f) * 2.2, 2.0));
+  float pin = smoothstep(0.45, 0.8, aP.z);
+  float lift = uFlow * (band * (0.25 + aP.z * 1.1) + pin * 0.9);
+  hh += lift;
   vec3 w = vec3(aP.x, -hh * 0.45, aP.y);
   vec3 p3 = proj(w);
   if (p3.z <= 0.2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -418,11 +435,15 @@ void main() {
   // direction: at the pointer; without one, along the map's east-west axis
   vec2 u = dv / d;
   if (uHasMouse < 0.5) { vec2 e = proj(w + vec3(0.02, 0.0, 0.0)).xy - p3.xy; u = e / max(length(e), 1e-4); }
+  // while lifting, the dashes turn upright
+  u = normalize(mix(u, vec2(0.0, -1.0), clamp(lift * 1.4, 0.0, 0.9)));
   vec2 n = vec2(-u.y, u.x);
   float depth = clamp((p3.z - uFov + 1.8) / 3.6, 0.0, 1.0);
   float len = (3.0 - depth * 1.5) * (0.75 + hh * 0.9) * uLenK;
   vA = min(1.0, 0.1 + (1.0 - depth) * 0.25 + hh * 0.4) * uAlpha;
-  vAcc = k > 0.8 ? 1.0 : 0.0;
+  // red: near the pointer (fading in with the lens), and wherever the scroll wave lifts the field
+  vAcc = clamp(max(smoothstep(0.35, 0.9, k) * step(0.5, uLens), lift * 1.6), 0.0, 1.0);
+  vA = max(min(1.0, vA + lift * 0.5), vAcc * 0.8); // red dashes stay solid enough to read
   vL = len * 0.5;
   vec2 off = vec2(aCorner.x * (vL + uHW), aCorner.y * uHW);
   vLocal = off;
@@ -460,7 +481,7 @@ function webgl(canvas) {
   } catch (e) { return false; }
   gl.useProgram(prog);
   const U = {};
-  for (const n of ["uT", "uLens", "uR", "uAlpha", "uHasMouse", "uScale", "uHW", "uFov", "uLenK", "uRes", "uMouse", "uO", "uCam", "uInk", "uAcc", "uDpr", "uW"])
+  for (const n of ["uFlow", "uFront", "uT", "uLens", "uR", "uAlpha", "uHasMouse", "uScale", "uHW", "uFov", "uLenK", "uRes", "uMouse", "uO", "uCam", "uInk", "uAcc", "uDpr", "uW"])
     U[n] = gl.getUniformLocation(prog, n);
   // one static buffer: 6 vertices (two triangles) per dash, each with the cell and its corner.
   // Rebuilt only when the screen size changes the cell spacing.
@@ -501,6 +522,7 @@ function webgl(canvas) {
     gl.uniform2f(U.uRes, s.w, s.h); gl.uniform2f(U.uMouse, s.sx, s.sy); gl.uniform2f(U.uO, s.ox, s.oy);
     gl.uniform4f(U.uCam, Math.cos(s.yaw), Math.sin(s.yaw), Math.cos(s.pitch), Math.sin(s.pitch));
     gl.uniform3fv(U.uInk, ink); gl.uniform3fv(U.uAcc, acc);
+    gl.uniform1f(U.uFlow, s.flow); gl.uniform1f(U.uFront, s.front);
     gl.drawArrays(gl.TRIANGLES, 0, n * 6);
   };
   loop(canvas, s, size, draw);
