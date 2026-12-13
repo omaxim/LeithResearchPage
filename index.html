@@ -66,6 +66,25 @@
   </article>
 
   <article class="project">
+    <figure class="globe-wrap">
+      <div class="globe"><canvas id="globe" role="img" aria-label="Globe with a dot at each location of the power plants, oil and gas fields and car factories in the data"></canvas></div>
+      <div class="globe-filter" role="group" aria-label="Show on the globe" hidden>
+        <button type="button" data-type="all" aria-pressed="false">All</button>
+        <button type="button" data-type="power" aria-pressed="true">Power</button>
+        <button type="button" data-type="oil" aria-pressed="false">Oil</button>
+        <button type="button" data-type="gas" aria-pressed="false">Gas</button>
+        <button type="button" data-type="auto" aria-pressed="false">Auto</button>
+      </div>
+      <figcaption>An illustration drawn from the data: a sample of the power plants, oil and gas fields and car factories, each at an approximate location. Drag to turn the globe.</figcaption>
+    </figure>
+    <div>
+      <h3>Asset-level data for climate stress tests</h3>
+      <p class="meta">For <a href="https://theiafinance.org/">Theia Finance Labs</a></p>
+      <p>We build asset-level datasets of power plants, oil and gas fields and car factories, with each site tied to the companies that own it, so a climate scenario can be applied to the assets themselves and the result rolled up to companies and portfolios.</p>
+    </div>
+  </article>
+
+  <article class="project">
     <button class="shot" type="button" data-chart="green"><img src="img/work/chart-green.png" alt="Bubble chart of Czech green export opportunities by relatedness and product complexity" loading="lazy"></button>
     <div>
       <h3>Where Czech clean-technology exports can grow</h3>
@@ -143,5 +162,6 @@
 <script src="nav.js?v=1"></script>
 <script src="reveal.js?v=1"></script>
 <script src="charts.js?v=8"></script>
+<script src="globe.js?v=2"></script>
 </body>
 </html>

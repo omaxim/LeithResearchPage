@@ -218,3 +218,15 @@ dialog .close:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .logo .dot, .logo .dot *, .logo .dot::before, .logo .dot::after, .ldr .dot { animation: none !important; }
 }
+
+/* Theia assets: a globe of asset locations (globe.js) with type filters */
+.globe-wrap { margin: 0; align-self: start; }
+.globe-wrap figcaption { color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 8px; }
+.globe { position: relative; aspect-ratio: 16 / 10; border: 1px solid var(--line); background: var(--paper); overflow: hidden; }
+.globe canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.globe canvas.drag { cursor: grabbing; }
+.globe-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.globe-filter[hidden] { display: none; }
+.globe-filter button { font: inherit; font-size: 13px; line-height: 1; color: var(--ink-2); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; cursor: pointer; transition: border-color .12s, color .12s, background-color .12s; }
+.globe-filter button:hover { border-color: var(--muted); color: var(--ink); }
+.globe-filter button[aria-pressed="true"] { color: var(--wine); border-color: var(--wine); background: color-mix(in srgb, var(--wine) 6%, var(--paper)); }
