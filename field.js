@@ -389,7 +389,8 @@ function rig(canvas) {
     // (about a second, so they swing round to it), and back out once it stops or leaves
     const aimT = s.sx < -9000 || still ? 0 : s.touch ? s.push : now - s.lastMove < 4000 ? 1 : 0;
     s.aim += (aimT - s.aim) * (aimT > s.aim ? 0.06 : 0.025);
-    if (s.mx > -9000) { if (s.sx < -9000) { s.sx = s.mx; s.sy = s.my; } s.sx += (s.mx - s.sx) * 0.12; s.sy += (s.my - s.sy) * 0.12; }
+    // The hole sits exactly under the pointer (it used to ease after it and trail behind).
+    if (s.mx > -9000) { s.sx = s.mx; s.sy = s.my; }
     s.t = still ? 0 : t;
     s.still = still;
     s.lens = s.R0 * 0.22 * s.push;
@@ -426,9 +427,18 @@ function rig(canvas) {
     s.mx = x - r.left; s.my = y - r.top; s.lastMove = performance.now();
     return r;
   };
+  // last pointer position in the viewport: when the page scrolls under a still mouse, the hole
+  // is moved back under the cursor (without counting as movement)
+  let cx = null, cy = 0;
+  addEventListener("scroll", () => {
+    if (cx === null || s.touch || s.mx < -9000) return;
+    const r = canvas.getBoundingClientRect();
+    s.mx = cx - r.left; s.my = cy - r.top;
+  }, { passive: true });
   addEventListener("pointermove", e => {
     if (e.pointerType === "touch") return;
     s.touch = false;
+    cx = e.clientX; cy = e.clientY;
     const r = at(e.clientX, e.clientY);
     s.yawT = (s.mx / r.width - 0.5) * 0.3;
     s.pitchT = (Math.min(1.5, Math.max(-0.5, s.my / r.height)) - 0.5) * 0.1;
